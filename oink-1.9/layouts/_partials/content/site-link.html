@@ -1,0 +1,167 @@
+{{- /* Resolve a logical content link from its authoring page. An explicit
+       version is binding. Static assets are shared across versions. A
+       destination that is a published address and not a content path keeps
+       that address: the resolver places it in the right site and never
+       replaces it with another page. */ -}}
+{{- $page := .page -}}
+{{- $raw := .value -}}
+{{- $path := $raw -}}
+{{- $suffix := "" -}}
+{{- $named := false -}}
+{{- $unpublished := false -}}
+{{- $dotDirectory := false -}}
+{{- /* A plain destination missed by the HTML hook has already passed URL,
+       archive and source-page lookup. Continue directly to published routes. */ -}}
+{{- if not .lookupMiss -}}
+  {{- if or (strings.ContainsAny $raw ":?#%") (hasPrefix $raw "//") -}}
+    {{- $parsed := try (urls.Parse $raw) -}}
+    {{- if $parsed.Err }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- $u := $parsed.Value -}}
+    {{- if or $u.Scheme $u.Host -}}
+      {{- if eq $u.Scheme "tel" }}{{ return (dict "href" ($raw | safeURL) "state" "external") }}{{ end -}}
+      {{- if and $u.Scheme (not (in (slice "http" "https" "mailto") $u.Scheme)) -}}
+        {{- return (dict "href" $raw "state" "external" "unsupportedScheme" $u.Scheme) -}}
+      {{- end -}}
+      {{- $marker := "" -}}
+      {{- $siteIdx := partialCached "content/site-index.html" $page.Site $page.Site.BaseURL $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+      {{- if and $u.Host (not $page.Site.Version.IsDefault) (eq (lower $u.Host) $siteIdx.baseHost) }}{{ $marker = "external" }}{{ end -}}
+      {{- $crossRole := false -}}
+      {{- if and $u.Host (not $siteIdx.singleRole) -}}
+        {{- $roleIdx := $siteIdx.roles -}}
+        {{- with partial "content/address-role.html" (dict "site" $page.Site "roles" $roleIdx "url" $u) -}}
+          {{- $crossRole = ne .name $page.Site.Role.Name -}}
+          {{- if and $crossRole (not $.quiet) (not .listed) (index $roleIdx.byName $page.Site.Role.Name).listed -}}
+            {{- partial "content/role-link-warning.html" (dict "args" $ "role" .name) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- return (dict "href" $raw "state" "external" "marker" $marker "crossRole" $crossRole) -}}
+    {{- end -}}
+    {{- $path = $u.Path -}}
+    {{- if and (strings.Contains $raw "#") (not (strings.Contains $raw "?")) -}}
+      {{- $suffix = strings.TrimPrefix (index (split $raw "#") 0) $raw -}}
+    {{- else if or (strings.Contains $raw "?") (strings.Contains $raw "#") -}}
+      {{- $suffix = replaceRE `^[^?#]*` "" $raw -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* A relative .md destination refers to a source file. */ -}}
+  {{- $named = and (hasPrefix $path "/") (path.Ext $path) -}}
+  {{- if not $path }}{{ return (dict "href" (print $page.RelPermalink $suffix) "state" "self") }}{{ end -}}
+  {{- if and .root (not (hasPrefix $path "/")) }}{{ $path = print "/" $path }}{{ end -}}
+  {{- if and $page.Site.Params.versions (hasPrefix $path "/") -}}
+    {{- $site := $page.Site -}}
+    {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+    {{- /* Match the directory the browser will request. A rooted path can enter
+           or leave an archive through a dot segment. Keep $raw for the archive href. */ -}}
+    {{- if and (strings.Contains $path "/.") (findRE `/\.{1,2}(?:/|$)` $path 1) -}}
+      {{- $isDir := or (hasSuffix $path "/") (hasSuffix $path "/.") (hasSuffix $path "/..") -}}
+      {{- $path = path.Clean $path -}}
+      {{- if and $isDir (ne $path "/") }}{{ $path = print $path "/" }}{{ end -}}
+      {{- $named = path.Ext $path -}}
+    {{- end -}}
+    {{- if and $index.archivePattern (findRE $index.archivePattern $path 1) -}}
+      {{- $href := $raw -}}
+      {{- if .root }}{{ $href = print "/" (strings.TrimPrefix "/" $raw) }}{{ end -}}
+      {{- return (dict "href" $href "state" "external" "marker" (cond (gt (len $index.versions) 1) "version" "")) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* A leading version, language or role names that dimension. A source page
+         at the same logical path answers only at the address written. */ -}}
+  {{- $dimensional := and (hasPrefix $path "/") (partial "content/dimension-path.html" (dict "site" $page.Site "path" $path "withBase" true)) -}}
+  {{- /* A bare ./ or ../ navigates the published URL. GetPage would
+         start in the source file's directory, one level too high. */ -}}
+  {{- $dotDirectory = and (hasPrefix $path ".") (gt (len (findRE `^\.\.?(?:/\.\.?)*/*$` $path 1)) 0) -}}
+  {{- with and (not $dotDirectory) ($page.GetPage $path) -}}
+    {{- $foreign := false -}}
+    {{- if or (not .Params.build) (partial "content/renders-page.html" .) -}}
+      {{- $target := . -}}
+      {{- if $named -}}
+        {{- $site := $page.Site -}}
+        {{- $root := partialCached "content/site-root.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+        {{- $target = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
+      {{- end -}}
+      {{- with $target.RelPermalink -}}
+        {{- if or (not $dimensional) (partial "content/at-address.html" (dict "site" $page.Site "href" . "path" $path)) -}}
+          {{- $href := . -}}
+          {{- if $suffix }}{{ $href = print . $suffix }}{{ end -}}
+          {{- return (dict "href" $href "state" "page") -}}
+        {{- end -}}
+        {{- $foreign = true -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $foreign }}{{ $unpublished = true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Hugo expands angle-delimited shortcodes such as relref after the
+       render hook. The placeholder already represents a computed URL. */ -}}
+{{- if and (strings.Contains $path "HAHAHUGOSHORTCODE") (findRE `HAHAHUGOSHORTCODE[0-9]+[sp][0-9]+HBHB` $path) -}}
+  {{- return (dict "href" $raw "state" "page") -}}
+{{- end -}}
+{{- $site := $page.Site -}}
+{{- $query := dict "site" $site "page" $page "path" $path "named" $named "dotDirectory" $dotDirectory -}}
+{{- $result := false -}}
+{{- if hasPrefix $path "/" -}}
+  {{- $result = partialCached "content/site-destination.html" $query $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name $path $named -}}
+{{- else -}}
+  {{- $result = partial "content/site-destination.html" $query -}}
+{{- end -}}
+{{- $path = $result.path -}}
+{{- if and (or (not $result.target) (eq $result.state "role")) (not (hasSuffix $path "/")) -}}
+  {{- /* A URL component can exceed the filesystem's filename limit. */ -}}
+  {{- with or ($page.Resources.Get $path) (try (resources.Get $path)).Value -}}
+    {{- return (dict "href" (print .RelPermalink $suffix) "state" "resource") -}}
+  {{- end -}}
+{{- end -}}
+{{- with $result.target -}}
+  {{- if and $result.leakedRole (not $.quiet) -}}
+    {{- partial "content/role-link-warning.html" (dict "args" $ "role" $result.leakedRole) -}}
+  {{- end -}}
+  {{- $href := .RelPermalink -}}
+  {{- if $result.crossHost }}{{ $href = .Permalink }}{{ end -}}
+  {{- if $suffix }}{{ $href = print $href $suffix }}{{ end -}}
+  {{- return (dict "href" $href "state" $result.state "marker" $result.marker) -}}
+{{- end -}}
+{{- if and $result.file (not $unpublished) -}}
+  {{- $ext := lower (path.Ext $path) -}}
+  {{- if and (in (slice ".md" ".markdown") $ext) (not .root) (not (hasPrefix $raw "/")) -}}
+    {{- return partial "content/missing-link.html" . -}}
+  {{- end -}}
+  {{- $href := (urls.Parse $raw).EscapedPath -}}
+  {{- if or .root (hasPrefix $href "/") -}}
+    {{- $href = print "/" (strings.TrimPrefix "/" $href) -}}
+    {{- if not $result.deployed }}{{ $href = strings.TrimPrefix "/" $href | relURL }}{{ end -}}
+  {{- end -}}
+  {{- $directory := or (not $ext) (hasSuffix $path "/") -}}
+  {{- if or $directory (and (hasPrefix $raw "/") (not $result.deployed)) -}}
+    {{- /* Extensionless static files and directory indexes both have clean
+           URLs. A path outside a subpath deployment can belong to its host. */ -}}
+    {{- $base := strings.TrimSuffix "/" (urls.Parse $site.BaseURL).Path -}}
+    {{- $address := path.Join $base $path -}}
+    {{- if not (or .root (hasPrefix $raw "/")) -}}
+      {{- $address = ((urls.Parse $page.Permalink).ResolveReference (urls.Parse $raw)).Path -}}
+    {{- end -}}
+    {{- if not (hasPrefix $address (print $base "/")) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- $fs := (partialCached "hugo/site-config.html" $site $site).staticFS -}}
+    {{- $file := strings.TrimPrefix $base $address -}}
+    {{- $stat := try ($fs.Stat $file) -}}
+    {{- $regular := and (not $stat.Err) $stat.Value.Mode.IsRegular (not (hasSuffix $path "/")) -}}
+    {{- if and $directory (not $regular) -}}
+      {{- $index := try ($fs.Stat (path.Join $file "index.html")) -}}
+      {{- if or $index.Err (not $index.Value.Mode.IsRegular) }}{{ return partial "content/missing-link.html" . }}{{ end -}}
+    {{- else if and $base (not $regular) -}}
+      {{- $href = (urls.Parse $raw).EscapedPath -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* An address that a page, output or alias of another edition or role
+         publishes was declined above, as an unshared chapter is; it is not a
+         static file. */ -}}
+  {{- if or .root (hasPrefix $raw "/") -}}
+    {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+    {{- if partial "content/published-address.html" (dict "site" $site "address" (print $index.basePath $path)) -}}
+      {{- return partial "content/missing-link.html" . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $pageFile := or $directory (in (slice ".md" ".markdown" ".html" ".htm" ".xml") $ext) -}}
+  {{- return (dict "href" (print $href $suffix) "state" "file" "marker" (cond (and $pageFile (not $site.Version.IsDefault)) "file" "")) -}}
+{{- end -}}
+{{- return partial "content/missing-link.html" . -}}

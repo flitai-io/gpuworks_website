@@ -1,0 +1,26 @@
+{{- $link := partial "content/manual-target.html" . -}}
+{{- $external := not (not (findRE "^https?://" $link.href)) -}}
+{{- $summary := .Description | default .RawSummary | plainify | htmlUnescape -}}
+{{- if and (not $summary) (not $external) }}{{ $summary = .Plain | htmlUnescape | truncate 160 }}{{ end -}}
+{{- $summary = $summary | truncate 200 -}}
+{{- $image := (partialCached "featured-image-resolve.html" . .Site.BaseURL .Language.Lang .RelPermalink).media -}}
+{{- $src := $image.src -}}
+{{- if $image.processable -}}
+  {{- /* Preserve the cover's proportions; a gallery is not a 16:9 card. */ -}}
+  {{- if or (gt $image.width 960) (gt $image.height 960) (eq $image.mediaType "image/gif") -}}
+    {{- $preview := $image.resource.Fit "960x960 webp" -}}
+    {{- $src = $preview.RelPermalink -}}
+  {{- end -}}
+{{- end -}}
+<article class="td-blog-gallery__item{{ if not $src }} is-missing{{ end }}" data-gallery-item data-td-width="{{ $image.width }}" data-td-height="{{ $image.height }}">
+  <a class="td-blog-gallery__link" href="{{ $link.href }}"{{ with $link.linkAttr }}{{ . }}{{ end }}{{ if $external }} target="_blank" rel="noopener noreferrer"{{ end }}>
+    <span class="td-blog-gallery__media">
+      <span class="td-blog-gallery__placeholder" aria-hidden="true">{{ partial "shell/icon.html" "image" }}</span>
+      {{- with $src }}<img src="{{ . }}" alt=""{{ if and $image.width $image.height }} width="{{ $image.width }}" height="{{ $image.height }}"{{ end }} loading="lazy" decoding="async">{{ end }}
+    </span>
+    <div class="td-blog-gallery__caption">
+      <h3>{{ .Title }}{{ if $external }} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>{{ end }}</h3>
+      {{ with $summary }}<p>{{ . }}</p>{{ end }}
+    </div>
+  </a>
+</article>

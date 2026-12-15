@@ -1,0 +1,10 @@
+{{- /* Only redirect to a different page actually published in this site. */ -}}
+{{- $value := .Site.Params.version_home -}}
+{{- $target := false -}}
+{{- if eq (printf "%T" $value) "string" }}{{ $target = .Site.GetPage $value }}{{ end -}}
+{{- with and $target (not $target.IsHome) (partial "content/published-html.html" $target) -}}
+  {{- $html := . -}}
+  {{- partial "content/redirect-document.html" (dict "page" $ "target" $html "href" $html.RelPermalink "title" $target.LinkTitle "noindex" true) -}}
+{{- else -}}
+  {{- warnf "params.version_home %q must name an HTML page other than the home in %s/%s; rendering the home page" $value .Site.Version.Name .Language.Lang -}}
+{{- end -}}

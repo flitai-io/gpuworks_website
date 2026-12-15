@@ -1,0 +1,47 @@
+{{- if reflect.IsMap . -}}
+  {{- $home := .page -}}
+  {{- $site := $home.Site -}}
+  {{- $isLanding := .isLanding -}}
+  {{- $landingSearch := true -}}
+  {{- if isset $home.Site.Params.ui "landing_search" }}{{ $landingSearch = $home.Site.Params.ui.landing_search }}{{ end -}}
+  {{- if and $isLanding (ne (printf "%T" $landingSearch) "bool") -}}
+    {{- warnf "params.ui.landing_search must be a boolean; using true" -}}
+    {{- $landingSearch = true -}}
+  {{- end -}}
+  {{- $serveSearch := true -}}
+  {{- if isset $home.Site.Params "offline_search_on_serve" -}}
+    {{- $serveSearch = $home.Site.Params.offline_search_on_serve -}}
+  {{- end -}}
+  {{- if eq (printf "%T" $serveSearch) "string" -}}
+    {{- if eq $serveSearch "true" -}}
+      {{- $serveSearch = true -}}
+    {{- else if eq $serveSearch "false" -}}
+      {{- $serveSearch = false -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if ne (printf "%T" $serveSearch) "bool" -}}
+    {{- warnf "params.offline_search_on_serve must be a boolean or an exact true/false environment value; using true" -}}
+    {{- $serveSearch = true -}}
+  {{- end -}}
+  {{- $offlineSearch := false -}}
+  {{- if isset $home.Site.Params "offline_search" }}{{ $offlineSearch = $home.Site.Params.offline_search }}{{ end -}}
+  {{- if eq (printf "%T" $offlineSearch) "string" -}}
+    {{- if eq $offlineSearch "true" }}{{ $offlineSearch = true }}{{ else if eq $offlineSearch "false" }}{{ $offlineSearch = false }}{{ end -}}
+  {{- end -}}
+  {{- if ne (printf "%T" $offlineSearch) "bool" -}}
+    {{- warnidf (printf "validate:bool:params.offline_search:%v" $offlineSearch) "params.offline_search must be a boolean; using false" -}}
+    {{- $offlineSearch = false -}}
+  {{- end -}}
+  {{- $emptySite := partialCached "content/site-empty.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- return (dict
+        "enabled" (and (not $emptySite) $offlineSearch (or (not hugo.IsServer) $serveSearch))
+        "landingSearch" $landingSearch) -}}
+{{- end -}}
+{{- /* Keep canonical capability markers for static checkers:
+       .Site.Params.offline_search .Site.Params.offline_search_on_serve */ -}}
+{{- $isLanding := eq (lower .Layout) "landing" -}}
+{{- $cfg := partialCached "shell/search-enabled.html" (dict "page" .Site.Home "isLanding" $isLanding) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $isLanding -}}
+{{- if not $cfg.enabled }}{{ return false }}{{ end -}}
+{{- $format := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if not (ne $format "print") }}{{ return false }}{{ end -}}
+{{- return or .IsHome (cond $isLanding $cfg.landingSearch (partial "shell/chrome-enabled.html" .)) -}}

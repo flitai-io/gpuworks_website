@@ -1,0 +1,17 @@
+{{- /* Head and body must establish the same paginator before using its URL. */ -}}
+{{ $presentation := partial "shell/blog-index-presentation.html" . -}}
+{{ $blogPages := $presentation.pages -}}
+{{ $columns := partial "validate.html" (dict
+    "value" (partial "ui-param.html" (dict "page" . "key" "blog_index_columns")) "kind" "int"
+    "min" 1 "fallback" 3 "key" "params.ui.blog_index_columns"
+    "where" (cond (isset .Params "blog_index_columns") .Path "")) -}}
+{{ $size := partial "validate.html" (dict
+    "value" (partial "ui-param.html" (dict "page" . "key" "blog_index_size")) "kind" "int"
+    "min" 1 "fallback" 12 "key" "params.ui.blog_index_size"
+    "where" (cond (isset .Params "blog_index_size") .Path "")) -}}
+{{ $pager := false -}}
+{{ if or (ne $presentation.mode "table") $presentation.toggle -}}
+  {{ $pager = .Paginate ($blogPages.ByDate.Reverse) $size -}}
+  {{ .Store.Set "tdBlogPaginated" true -}}
+{{ end -}}
+{{- return (merge $presentation (dict "columns" $columns "pager" $pager)) -}}

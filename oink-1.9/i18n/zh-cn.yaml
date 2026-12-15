@@ -1,0 +1,335 @@
+# Alert labels
+callout_caution: 注意
+callout_important: 重要
+callout_note: 说明
+callout_tip: 提示
+callout_warning: 警告
+callout_success: 成功
+callout_danger: 危险
+callout_question: 问题
+callout_example: 示例
+callout_quote: 引用
+callout_details: 详情
+
+# UI strings. Buttons and similar.
+ui_pager_prev: 上一页
+ui_pager_next: 下一页
+ui_search: 搜索…
+ui_search_scope: 搜索范围
+ui_search_scope_all: 全部栏目
+ui_search_partial: '部分匹配：{matched}/{total} 个关键词'
+ui_search_partial_results: 没有页面包含全部关键词，以下为部分匹配
+ui_search_empty: 未找到结果
+ui_search_loading: "正在加载搜索索引…"
+ui_search_body_load: "搜索正文（{size}）"
+ui_search_body_loading: "正在加载正文…"
+ui_search_results: '找到 {count} 条结果'
+ui_search_nav: 选择
+ui_search_open: 打开
+ui_search_close: 关闭
+ui_palette_actions: 操作
+ui_palette_page_actions: 页面操作
+ui_palette_preferences: 偏好设置
+ui_palette_commands: 命令
+ui_palette_quick_links: 快速链接
+ui_palette_no_commands: 未找到匹配命令
+ui_palette_choose: 请选择一项
+ui_palette_action_failed: 无法完成此操作
+ui_palette_pages: 页面
+ui_palette_index_unavailable: 页面索引暂不可用，操作仍可使用
+ui_sidebar_nav: 章节导航
+ui_heading_self_link: "链接到此标题"
+ui_field_self_link: 链接到此字段
+ui_preview_source: Markdown
+ui_preview_rendered: 渲染结果
+ui_main_nav: 主导航
+ui_home: 首页
+ui_sidebar_expand: 展开侧栏
+ui_sidebar_collapse: 收起侧栏
+ui_drawer_open: 打开导航
+ui_drawer_close: 关闭导航
+ui_root_menu_label: 选择栏目
+ui_tags_title: 标签
+ui_tag_title: 标签
+ui_categories_title: 分类
+ui_category_title: 分类
+ui_modules_title: 模块
+ui_module_title: 模块
+ui_authors_title: 作者
+ui_author_title: 作者
+ui_taxonomy_pages:
+  other: '{{ . }} 篇'
+ui_taxonomies_title: '分类法'
+ui_theme_toggle: "切换主题"
+ui_theme_auto: "系统"
+ui_theme_light: "浅色"
+ui_theme_dark: "深色"
+ui_appearance: "外观"
+ui_appearance_style: "风格"
+ui_appearance_mode: "明暗"
+ui_appearance_close: "关闭外观设置"
+ui_appearance_unsaved: "浏览器未保存设置，此选择仅在当前页面有效。"
+ui_preset_default: "默认"
+ui_preset_paper: "Paper"
+ui_preset_slate: "Slate"
+ui_preset_ink: "Ink"
+ui_preset_terminal: "Terminal"
+ui_preset_news: "News"
+ui_preset_github: "GitHub"
+ui_toc_hide: 隐藏目录
+ui_toc_show: 显示目录
+ui_role: "空间"
+ui_version: 版本
+ui_language_select: 选择语言
+language_suggest_label: "语言建议"
+language_suggest_message: "本页也有{{ .Language }}版。"
+language_suggest_action: "阅读{{ .Language }}版"
+language_suggest_close: "关闭语言建议"
+ui_announcement_label: "公告"
+ui_announcement_close: "关闭公告"
+ui_language_switch: 切换语言
+ui_skip_to_content: 跳转到主要内容
+ui_page_actions: 操作
+ui_open_in_chatgpt: 在 ChatGPT 中打开
+ui_open_in_claude: 在 Claude 中打开
+ui_open_in_prompt: 请阅读 %s 的内容，以便我就此向你提问。
+ui_copy_markdown: "复制 Markdown"
+ui_copy_success: 已复制 Markdown
+ui_copy_error: 无法复制 Markdown
+ui_share: 分享
+ui_share_email: 邮件
+ui_share_qr: 二维码分享
+ui_share_qr_scan: 扫码打开此页
+ui_copy_link: 复制链接
+ui_copy_link_success: 已复制链接
+ui_copy_link_error: 无法复制链接
+ui_code_copy_label: 复制代码
+ui_code_copied: 已复制
+ui_code_copy_error: 复制失败
+ui_code_show_all: 显示全部 {{ .Count }} 行
+ui_code_collapse: 收起代码
+ui_tabs_label: 选项卡
+ui_pricing_featured: 推荐
+ui_pricing_included: 包含
+ui_pricing_excluded: 不包含
+ui_marquee_pause: 暂停滚动
+ui_kbd_with: 加
+ui_single_key_shortcuts: 启用快捷键
+ui_keyboard_shortcuts: 热键说明
+ui_shortcut_tree_move: 在侧栏中移动
+ui_shortcut_tree_toggle: 收起/展开章节
+ui_shortcut_tree_open: 打开当前页面
+ui_shortcut_page_move: 上一页/下一页
+ui_shortcut_search: 搜索
+ui_shortcut_commands: 命令面板
+ui_shortcut_reading_mode: 禅意模式
+ui_shortcut_language: 切换语言
+ui_shortcut_theme: 切换明暗
+ui_shortcut_style: 切换风格
+ui_shortcut_route: 切换栏目
+ui_shortcut_group_navigation: 导航
+ui_shortcut_group_actions: 操作
+ui_shortcut_group_view: 样式
+ui_shortcut_heading_move: 上一个/下一个锚点
+ui_shortcut_role: "切换空间"
+ui_shortcut_version: 切换版本
+ui_shortcut_history: 浏览历史
+ui_shortcut_home: 回到首页
+ui_shortcut_expand_all: 展开/折叠全部
+ui_shortcut_page_width: 页面宽度
+ui_history_search: 搜索浏览历史
+ui_history_empty: 暂无浏览历史
+ui_history_clear: 清除历史
+ui_history_cleared: 浏览历史已清除
+ui_history_remove: 删除
+ui_history_removed: 已从浏览历史中删除
+ui_page_annotation: 页面信息
+ui_backlinks: "反链"
+ui_backlinks_more: "再显示 {{ . }} 条"
+ui_field_required: 必填
+ui_action_unavailable: 暂不可用
+ui_image_zoom_dialog: 图片预览
+ui_image_zoom_open: 打开图片预览
+ui_image_zoom_close: 关闭图片预览
+ui_print_page: 打印此页面
+ui_sidebar_expand_section: 展开章节
+ui_sidebar_collapse_section: 收起章节
+ui_asciinema_timer: 播放时间
+ui_openapi_spec: "OpenAPI 规范"
+ui_release_view: "查看版本"
+ui_release_source: 源码
+ui_release_released: 发布于
+ui_assets_file: 文件
+ui_assets_checksum: 校验和
+ui_assets_copy: 复制校验和
+ui_assets_copied: 已复制
+ui_assets_copy_all: 复制全部校验和
+ui_assets_download: "下载文件"
+ui_download_channels: 下载渠道
+ui_download_unpublished: 待发布
+
+
+# Footer text
+footer_all_rights_reserved: 保留所有权利
+
+ui_footer_collapse: 收起页脚链接
+ui_footer_expand: 展开页脚链接
+
+# Post (blog, article, etc.)
+post_last_mod: 最后修改
+post_upstream: "{{ .work }}，{{ .copyright }}，依 {{ .license }} 授权使用，详见{{ .notice }}。"
+post_upstream_adapted: 本页改编自 {{ .work }}，{{ .copyright }}，依 {{ .license }} 授权，详见{{ .notice }}与{{ .history }}。
+post_upstream_adapted_plain: 本页改编自 {{ .work }}，{{ .copyright }}，依 {{ .license }} 授权，详见{{ .notice }}。
+post_upstream_notice: 归属声明
+post_upstream_history: 修改历史
+post_translated: 本页为译文，如有出入以{{ .original }}为准。
+post_translated_original: 原文
+post_edit_this: 编辑当前页面
+post_view_markdown: "查看 Markdown 源码"
+post_create_child_page: 添加子页面
+post_create_issue: 提交文档议题
+post_create_project_issue: 提交项目议题
+post_reading_time: 分钟阅读
+post_less_than_a_minute_read: "不足 1 分钟"
+post_word_count: '{{ .Count }} 字'
+post_reading_minutes: '{{ .Minutes }} 分钟'
+post_read_original: 阅读原文
+
+# Print support
+print_printable_section: 这是本节的多页打印视图。
+print_click_to_print: 点击此处打印
+print_show_regular: 返回本页常规视图
+print_entire_section: 打印完整章节
+
+# Feedback
+feedback_question: "本页对你有帮助吗？"
+feedback_positive: 是
+feedback_negative: 否
+feedback_thanks: "感谢反馈，我们会据此改进本页内容。"
+feedback_reason_prompt: "遇到什么问题？（可选）"
+feedback_reason_missing: 缺少必要信息
+feedback_reason_outdated: 内容错误或已过时
+feedback_reason_failed: 操作步骤没有生效
+feedback_reason_unclear: 内容难以理解
+feedback_details: 在评论区补充详情
+feedback_change: 修改反馈
+
+# Table of contents
+toc_on_this_page: 目录
+
+# Error pages
+error_404_title: 页面不存在
+error_404_body: >-
+  抱歉，该页面不存在。可以从首页重新开始。
+error_404_home: 返回首页
+
+# Version banner
+version_banner_reading: "你正在阅读 {{ .Version }} 版文档。最新版本为 {{ .Latest }}。"
+version_banner_page_archived: "本页是 {{ .Version }} 版的归档快照。"
+version_banner_archived: >-
+  文档 {{ .Version }} 版本已不再积极维护，你当前浏览的是一份归档快照。
+version_banner_latest: 最新文档请参阅 {{ .Link }}。
+version_banner_latest_link: 最新版本
+
+# Comments
+comments_title: "评论"
+comments_error: "无法加载评论。"
+comments_noscript: 加载评论需要启用 JavaScript。
+comments_noscript_link: 在 GitHub 上查看讨论。
+
+# LLM 页面操作
+ui_open_in_prompt_label: 就本页提问
+ui_view_history: "查看编辑历史"
+ui_table_scroll: "可横向滚动的表格"
+ui_table_expand: "展开表格"
+ui_table_reader: "表格阅读器"
+ui_table_reader_scroll: "表格内容，可横向和纵向滚动"
+ui_filetree_divider: "拖动以调整目录树备注列宽度"
+book_figure: 图
+book_table: 表
+book_equation: 公式
+book_example: 示例
+book_toc: 全书目录
+book_draft: 草稿
+book_draft_notice: 本章仍在修订中。
+contributors_count: 位贡献者
+
+# Article series
+ui_series_title: 系列
+ui_series_part: "第 {{ .Part }}/{{ .Total }} 篇"
+
+ui_list_separator: 、
+
+# Footer text
+post_meta_by_in: "{{ .Authors }} 发布于 {{ .Section }}"
+post_meta_in: "发布于 {{ .Section }}"
+
+ui_blog_index_toggle: 切换布局
+
+# Markdown output
+markdown_llms_index: "LLMS 索引："
+markdown_backlinks: "反链："
+markdown_section_pages: "本节页面："
+
+ui_diagram_picture: "图形"
+ui_diagram_copy_source: "复制源码"
+ui_drawio_edit: "在 Draw.io 中编辑"
+ui_diagram_expand: 放大图表并查看源码
+ui_diagram_zoom_dialog: 图表预览
+ui_diagram_zoom_close: 关闭图表预览
+ui_diagram_zoom_in: 放大
+ui_diagram_zoom_out: 缩小
+ui_diagram_error: 图表无法渲染
+ui_diagram_fit: 适应窗口
+ui_diagram_download: 下载 SVG
+ui_diagram_download_started: "已开始下载 SVG"
+ui_diagram_download_error: 无法下载 SVG
+
+# Expo icon tooltips and accessible names.
+ui_expo_layout: "图片布局"
+ui_expo_wall: "展墙"
+ui_expo_cards: "卡片"
+ui_expo_seamless: "无缝"
+ui_expo_size: "图片大小"
+ui_expo_fit: "原尺寸或适屏"
+ui_expo_expand: "放大至适屏"
+ui_expo_original: "打开原图"
+ui_expo_locate: "在相册中定位"
+ui_expo_play: "播放动图"
+ui_expo_pause: "暂停动图"
+ui_expo_prev: "上一张"
+ui_expo_next: "下一张"
+
+# Translation comparison reader
+ui_compare_view: '双列视图'
+ui_compare_sync: '同步滚动'
+ui_compare_sync_approximate: '两页的部分标题不同，匹配标题之间的位置为估算结果。'
+ui_compare_sync_progress: '没有可用于对齐两页的共同标题，将按全文阅读进度同步。'
+ui_compare_sync_unavailable: '标题重复或顺序不一致，无法同步。'
+ui_shortcut_compare: '打开双列视图'
+ui_shortcut_compare_versions: "对照版本"
+ui_compare_version_select: "选择版本"
+ui_compare_error: "无法加载此页面。"
+ui_compare_loading: "正在加载…"
+ui_compare_retry: '重试'
+
+ui_pagination: 分页导航
+ui_breadcrumb: 面包屑导航
+ui_nav_more: "更多导航"
+
+ui_video_play: "播放视频"
+ui_video_open: "在视频网站打开"
+ui_media_play: "播放"
+ui_media_pause: "暂停"
+ui_media_seek: "播放进度"
+ui_media_speed: "播放速度"
+ui_media_captions: "字幕"
+ui_media_mute: "静音"
+ui_media_volume: "音量"
+ui_media_fullscreen: "全屏"
+ui_social_view_original: "查看原帖"
+ui_map_label: "地图"
+ui_map_open_osm: "在 OpenStreetMap 中打开"
+ui_map_load: "加载地图"
+ui_repository: "代码仓库"
+ui_copy_version_link: "复制 {{ .Version }} 链接"

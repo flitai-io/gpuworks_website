@@ -1,0 +1,70 @@
+{{/* Walk one docs_nav node; sidebar-node.html owns shared row markup.
+     cSpell:ignore relref */ -}}
+{{- $p := .page -}}
+{{- $node := .node -}}
+{{- $currentURL := .currentURL -}}
+{{- $activeURLs := .activeURLs -}}
+{{- $activePages := .activePages -}}
+{{- $shouldDelayActive := .shouldDelayActive -}}
+{{- $ulNr := .ulNr -}}
+{{- $iconPolicy := .iconPolicy -}}
+{{- $foldableEnabled := .foldable -}}
+{{- $overflow := .overflow -}}
+{{- $s := $p.Site.GetPage $node.page -}}
+{{- if not $s -}}
+  {{- warnf "docs navigation: page %s was not found; skipping the entry" $node.page -}}
+{{- else if not $s.Params.toc_hide -}}
+  {{- $active := and (not $shouldDelayActive) (or (eq $s $p) (eq $node.url $currentURL)) -}}
+  {{- $activePath := and (not $shouldDelayActive) (or (eq $s $p) ($p.IsDescendant $s) (in $activePages $s) (in $activeURLs $node.url)) -}}
+  {{- $forceExpanded := $s.Params.sidebar_expanded | default false -}}
+  {{- $shouldExpand := or $activePath $forceExpanded -}}
+  {{- /* A tree node may omit children entirely; nil must not crash the
+       build -- authored data degrades, it does not error. */ -}}
+  {{- $withChild := gt (len ($node.children | default (slice))) 0 -}}
+  {{- $foldable := and $foldableEnabled $withChild -}}
+
+  {{- $childMarkup := "" -}}
+  {{- if $withChild -}}
+    {{- $childUlNr := add $ulNr 1 -}}
+    {{- $rows := slice -}}
+    {{- range $node.children -}}
+      {{- $childArgs := dict
+          "page" $p
+          "node" .
+          "currentURL" $currentURL
+          "activeURLs" $activeURLs
+          "activePages" $activePages
+          "shouldDelayActive" $shouldDelayActive
+          "ulNr" $childUlNr
+          "iconPolicy" $iconPolicy
+          "foldable" $foldableEnabled
+          "overflow" $overflow
+      -}}
+      {{- $childPage := $p.Site.GetPage .page -}}
+      {{- $childOnActive := or $shouldDelayActive (and $childPage (or (eq $childPage $p) ($p.IsDescendant $childPage) (in $activePages $childPage))) (in $activeURLs .url) (eq .url $currentURL) -}}
+      {{- if $childOnActive -}}
+        {{- $rows = $rows | append (partial "shell/docs-sidebar-node.html" $childArgs) -}}
+      {{- else -}}
+        {{- $rows = $rows | append (partialCached "shell/docs-sidebar-node.html" $childArgs
+            $p.Site.BaseURL $p.Language.Lang $p.Site.Version.Name $p.Site.Role.Name .page $childUlNr $iconPolicy $foldableEnabled $overflow) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $childMarkup = printf "<ul class=\"td-shell-tree__list td-shell-tree__list--%d\">%s</ul>" $childUlNr (delimit $rows "") | safeHTML -}}
+  {{- end -}}
+
+  {{- partial "shell/sidebar-node.html" (dict
+    "page" $p
+    "section" $s
+    "active" $active
+    "activePath" $activePath
+    "treeRoot" false
+    "iconRoot" (eq $ulNr 1)
+    "withChild" $withChild
+    "foldable" $foldable
+    "shouldExpand" $shouldExpand
+    "hidden" false
+    "iconPolicy" $iconPolicy
+    "overflow" $overflow
+    "children" $childMarkup
+  ) -}}
+{{- end -}}

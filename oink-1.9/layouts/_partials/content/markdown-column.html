@@ -1,0 +1,14 @@
+{{- /* Expand tabs in the container prefix for block classification only.
+       After each tab the column is a multiple of four. Emit the original
+       source line when assembling the document. */ -}}
+{{- $prefix := index (findRE `^[ \t>0-9.)*+:-]*` . 1) 0 -}}
+{{- $runs := split $prefix "\t" -}}
+{{- $last := sub (len $runs) 1 -}}
+{{- $parts := slice -}}
+{{- range $i, $run := $runs -}}
+  {{- $parts = $parts | append $run -}}
+  {{- if lt $i $last -}}
+    {{- $parts = $parts | append (strings.Repeat (sub 4 (mod (len $run) 4)) " ") -}}
+  {{- end -}}
+{{- end -}}
+{{- return (print (delimit $parts "") (strings.TrimPrefix $prefix .)) -}}

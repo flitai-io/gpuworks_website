@@ -1,0 +1,25 @@
+{{- $depth := .depth -}}
+{{- $level := .level | default 1 -}}
+{{- $prefix := .prefix | default "" -}}
+{{- $includeDraft := .includeDraft -}}
+{{- $rows := slice -}}
+{{- range partial "book/toc-children.html" . -}}
+  {{- $group := or (.Params.sidebar_divider | default false) (not .RelPermalink) -}}
+  {{- $title := .LinkTitle -}}
+  {{- with .Params.book_number }}{{ $title = printf "%v %s" . $title }}{{ end -}}
+  {{- $escapedTitle := partial "content/markdown-escape.html" $title -}}
+  {{- if $group -}}
+    {{- $rows = $rows | append (printf "%s- %s" $prefix $escapedTitle) -}}
+  {{- else -}}
+    {{- $rows = $rows | append (printf "%s- [%s](%s)" $prefix $escapedTitle (partial "content/markdown-url.html" .RelPermalink)) -}}
+  {{- end -}}
+  {{- if and (ge $depth 2) (lt $level 2) .IsSection -}}
+    {{- $nested := partial "book/toc-markdown.html" (dict "page" . "depth" $depth "level" (add $level 1) "prefix" (printf "%s  " $prefix) "includeDraft" $includeDraft) -}}
+    {{- if $nested }}{{ $rows = $rows | append $nested }}{{ end -}}
+  {{- end -}}
+  {{- if and (eq $depth 3) (not $group) -}}
+    {{- $headings := partial "book/toc-headings-markdown.html" (dict "page" . "headings" .Fragments.Headings "prefix" (printf "%s  " $prefix)) -}}
+    {{- if $headings }}{{ $rows = $rows | append $headings }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (delimit $rows "\n") -}}

@@ -1,0 +1,41 @@
+{{- if not (or .quiet .quietMissing) -}}
+  {{- $site := .page.Site -}}
+  {{- /* Hugo logs a message once. Site Markdown and configured links are
+         rendered inside every page, so a page is named only when its own
+         source links to the destination, and a configured link names its
+         setting. A site that has one version, language or role does not
+         name it. */ -}}
+  {{- $where := .where -}}
+  {{- if not $where -}}
+    {{- /* Look up the source only for a missing destination. Print renders
+           the page's RawContent as a string; other RenderString callers can
+           be rendering a site setting in the same page. */ -}}
+    {{- $position := .position -}}
+    {{- with .hook }}{{ $position = .Position }}{{ end -}}
+    {{- with .page.File -}}
+      {{- if eq (printf "%T" $position) "text.Position" -}}
+        {{- if eq $position.Filename .Filename -}}
+          {{- $where = .Path -}}
+        {{- else if eq $position.Filename (print .Filename " (rendered from string)") -}}
+          {{- $file := .Path -}}
+          {{- range templates.Current.Ancestors -}}
+            {{- if eq .Name "_markup/render-link.html" -}}
+              {{- if and .Parent (eq .Parent.Name "_partials/print/page-content.html") }}{{ $where = $file }}{{ end -}}
+              {{- break -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $scope := slice -}}
+  {{- $index := partialCached "content/site-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- if gt (len $index.versions) 1 }}{{ $scope = $scope | append $site.Version.Name }}{{ end -}}
+  {{- if gt (len $index.languages) 1 }}{{ $scope = $scope | append $site.Language.Lang }}{{ end -}}
+  {{- if not $site.Role.IsDefault }}{{ $scope = $scope | append $site.Role.Name }}{{ end -}}
+  {{- $message := printf "unresolved site link %q" (.shown | default .value) -}}
+  {{- with $where }}{{ $message = printf "%s in %s" $message . }}{{ end -}}
+  {{- with $scope }}{{ $message = printf "%s [%s]" $message (delimit . " ") }}{{ end -}}
+  {{- if eq $index.missingMode "error" }}{{ erroridf "oink-missing-link" "%s" $message }}{{ else if eq $index.missingMode "warn" }}{{ warnf "%s" $message }}{{ end -}}
+{{- end -}}
+{{- return (dict "href" .value "state" "missing" "marker" "missing") -}}

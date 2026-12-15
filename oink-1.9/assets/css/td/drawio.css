@@ -1,0 +1,53 @@
+.drawio {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+@media screen {
+  .drawio {
+    display: inline-flex;
+    align-items: flex-start;
+  }
+  .drawio > :first-child {
+    min-inline-size: 0;
+  }
+  .drawio > .td-diagram-corner {
+    position: static;
+    flex: none;
+    flex-direction: column;
+    margin: 0.375rem;
+  }
+}
+
+dialog.drawioframe {
+  position: fixed;
+  height: 100%;
+  width: 100%;
+  top: 0;
+  left: 0;
+  max-height: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 3rem 5% 5%;
+  background: #000b;
+  border: 0;
+}
+
+dialog.drawioframe iframe {
+  height: 100%;
+  width: 100%;
+  border: 0;
+  background: var(--bs-body-bg);
+}
+
+dialog.drawioframe > .drawioframe__close {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 5%;
+}
+
+@media print {
+  dialog.drawioframe {
+    display: none !important;
+  }
+}

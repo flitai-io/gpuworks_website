@@ -1,0 +1,28 @@
+{{- /* Resolve the same configured top-level Hugo Menu entries used by the
+     shell utility rail into inert Palette rows. */ -}}
+{{- $p := . -}}
+{{- $config := partialCached "shell/config.html" $p $p.Site.Language.Lang -}}
+{{- $baseURL := urls.Parse $p.Site.BaseURL -}}
+{{- $links := slice -}}
+{{- range partialCached "content/role-menus.html" $p.Site $p.Site.Language.Lang $p.Site.Version.Name $p.Site.Role.Name -}}
+  {{- $key := .Identifier -}}
+  {{- with .Page }}{{ if not $key }}{{ $key = .Section }}{{ end }}{{ end -}}
+  {{- if in $config.quickLinks $key -}}
+    {{- $link := partial "content/menu-link.html" (dict "page" $p "entry" .) -}}
+    {{- $description := "" -}}
+    {{- with index .Params "description" }}{{ $description = printf "%v" . | plainify }}{{ end -}}
+    {{- $target := urls.Parse .URL -}}
+    {{- $external := and $target.Host (ne $baseURL.Host $target.Host) -}}
+    {{- with .Page -}}
+      {{- $description = .Description | default $description | plainify -}}
+    {{- end -}}
+    {{- $links = $links | append (dict
+      "id" (printf "quick_%s" ($key | default .Name | urlize))
+      "title" (.Name | plainify) "description" $description
+      "icon" (partial "menu-icon.html" .) "keywords" (slice (.Name | plainify) $key)
+      "kind" "url" "url" $link.href "target" (cond $external "blank" "self")
+      "available" true "disabledReason" ""
+    ) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $links -}}

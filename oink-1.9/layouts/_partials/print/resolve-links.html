@@ -1,0 +1,5 @@
+{{- $body := string .content -}}
+{{- if not (findRE `(?i)\shref\s*=\s*(?:["']?[^/"'#\s>]|["']\s)` $body 1) }}{{ return ($body | safeHTML) }}{{ end -}}
+{{- $base := urls.Parse .page.RelPermalink -}}
+{{- with .page.OutputFormats.Get "html" }}{{ $base = urls.Parse .RelPermalink }}{{ end -}}
+{{- return partial "print/rewrite-tags.html" (dict "tokens" (partial "print/html-tokens.html" $body) "base" $base) -}}

@@ -1,0 +1,47 @@
+{{- /* Walk one explicit data/docs_nav.json node into navigation-JSON nodes.
+       The explicit tree is the same authority the docs sidebar and the
+       flattened reading chain already read; every node resolves through
+       Site.GetPage exactly as they resolve it, and an unresolvable entry
+       warns and is skipped rather than invented. Returns a slice for the
+       same hoisting reasons as the content-tree walker. */ -}}
+{{- $p := .page -}}
+{{- $node := .node -}}
+{{- $nodes := slice -}}
+{{- $target := $p.Site.GetPage $node.page -}}
+{{- if not $target -}}
+  {{- warnf "docs navigation: page %s was not found; skipping the entry" $node.page -}}
+{{- else if not $target.Params.toc_hide -}}
+  {{- $childNodes := slice -}}
+  {{- range ($node.children | default (slice)) -}}
+    {{- range partial "shell/nav-json-data-node.html" (dict "page" $p "node" .) -}}
+      {{- $childNodes = $childNodes | append . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if $target.Params.sidebar_divider | default false -}}
+    {{- $nodes = $childNodes -}}
+  {{- else if isset $target.Params "manual_link" -}}
+    {{- $entry := dict
+        "title" ($target.LinkTitle | default $target.Title | strings.TrimSpace)
+        "url" (partial "content/manual-link.html" $target)
+        "kind" "external"
+    -}}
+    {{- with $childNodes }}{{ $entry = merge $entry (dict "children" .) }}{{ end -}}
+    {{- $nodes = slice $entry -}}
+  {{- else if isset $target.Params "manual_link_relref" -}}
+    {{- $entry := dict
+        "title" ($target.LinkTitle | default $target.Title | strings.TrimSpace)
+        "url" (partial "content/manual-link.html" $target)
+        "kind" "link"
+    -}}
+    {{- with $childNodes }}{{ $entry = merge $entry (dict "children" .) }}{{ end -}}
+    {{- $nodes = slice $entry -}}
+  {{- else if not (and $target.Permalink (partial "content/renders-page.html" $target)) -}}
+    {{- /* A grouping page without a document contributes only its children. */ -}}
+    {{- $nodes = $childNodes -}}
+  {{- else -}}
+    {{- $entry := partial "shell/nav-json-page.html" (dict "page" $target) -}}
+    {{- with $childNodes }}{{ $entry = merge $entry (dict "children" .) }}{{ end -}}
+    {{- $nodes = slice $entry -}}
+  {{- end -}}
+{{- end -}}
+{{- return $nodes -}}

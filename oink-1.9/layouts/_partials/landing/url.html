@@ -1,0 +1,9 @@
+{{- /* Site data names paths from the site root. HTML callers request the
+       resolved record to carry intentional cross-version links into markup. */ -}}
+{{- $link := false -}}
+{{- with .value -}}
+  {{- $link = partial "content/url.html" (dict "page" $.page "root" true "label" "landing link" "position" $.page.Path "value" .) -}}
+{{- end -}}
+{{- if .details }}{{ return $link }}{{ end -}}
+{{- with $link }}{{ return .href }}{{ end -}}
+{{- return "" -}}

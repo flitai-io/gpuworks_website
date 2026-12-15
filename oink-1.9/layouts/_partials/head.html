@@ -1,0 +1,77 @@
+{{/* cSpell:ignore docsearch opengraph outputformat */ -}}
+<meta charset="utf-8">
+{{ partial "compare/bootstrap.html" . -}}
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+{{ $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if .OutputFormats.Get "print" }}{{ $outputFormat = string (.Render "_td-css-format") }}{{ end -}}
+{{ partialCached "head-appearance.html" (dict "page" . "format" $outputFormat) .Site.BaseURL .Site.Language.Lang .Site.Language.Direction .Site.Version.Name .Site.Role.Name $outputFormat -}}
+
+{{ range where .AlternativeOutputFormats "Rel" "ne" "canonical" -}}
+<link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink | safeURL }}">
+{{ end -}}
+{{- if eq $outputFormat "html" }}{{ partialCached "content/role-root-redirect.html" .Site .Site.Role.Name }}{{ end -}}
+{{- if and (eq $outputFormat "html") (eq (.Store.Get "tdStyleLayout/html") "blog") .IsSection -}}
+  {{- $index := partial "shell/blog-index-state.html" . -}}
+  {{- with $index.pager -}}
+    {{- with .Prev }}<link rel="prev" href="{{ .URL }}">{{ end -}}
+    {{- with .Next }}<link rel="next" href="{{ .URL }}">{{ end -}}
+  {{- end -}}
+{{- else -}}
+{{- $pager := partialCached "pager-state.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink $outputFormat -}}
+{{- with $pager.prev }}
+<link rel="prev" href="{{ .RelPermalink }}">
+{{- end -}}
+{{- with $pager.next }}
+<link rel="next" href="{{ .RelPermalink }}">
+{{- end -}}
+{{- end -}}
+
+{{/* Every baseof template records the format in the page store before head is
+rendered, so read that instead of re-deriving it from the output-format lists. */ -}}
+{{ $seo := partial "seo/state.html" . -}}
+<meta name="robots" content="{{ $seo.robots }}">
+
+{{ partialCached "favicons.html" . "favicons" .Site.BaseURL }}
+<title>
+  {{- if .IsHome -}}
+    {{ .Site.Title -}}
+  {{ else -}}
+    {{ with .Title }}{{ . }} | {{ end -}}
+    {{ .Site.Title -}}
+  {{ end -}}
+</title>
+<meta name="description" content="{{ partial "page-description.html" . }}">
+{{ partial "seo-alternates.html" . -}}
+{{ partial "opengraph.html" . -}}
+{{ partial "schema.html" . -}}
+{{ partial "twitter_cards.html" . -}}
+{{ partial "head-css.html" . -}}
+{{ if eq $outputFormat "html" }}{{ with .Store.Get "tdHeroPreload/html" }}{{ . }}{{ end }}{{ end -}}
+{{ partialCached "font-roles.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{ partial "theme-color.html" . -}}
+{{ partial "shell/prepaint.html" . -}}
+
+{{ template "algolia/head" . -}}
+
+{{ partial "hooks/head-end.html" . -}}
+
+{{/* To comply with GDPR, cookie consent scripts places in head-end must execute before Google Analytics is enabled */ -}}
+{{ if and hugo.IsProduction (eq $outputFormat "html") -}}
+  {{ if partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+    {{ partial "compare/analytics.html" . -}}
+  {{ else -}}
+    {{ partial "google_analytics.html" . -}}
+  {{ end -}}
+{{ end -}}
+
+{{ define "algolia/head" -}}
+
+{{ if partialCached "search/algolia-enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{ $docsearchCSS := resources.Get "third_party/docsearch/docsearch.css" -}}
+{{ if hugo.IsProduction }}{{ $docsearchCSS = $docsearchCSS | fingerprint }}{{ end -}}
+<link rel="stylesheet" href="{{ $docsearchCSS.RelPermalink }}"
+  {{- with $docsearchCSS.Data.Integrity }} integrity="{{ . }}" crossorigin="anonymous"{{ end }}>
+{{ end -}}
+
+{{ end -}}

@@ -1,0 +1,24 @@
+{{- $page := .page -}}
+{{- $body := string .content -}}
+{{- $prefix := partial "book/aggregate-heading-anchor.html" (dict "page" $page "anchor" "") -}}
+{{- $ids := newScratch -}}
+{{- range $page.Fragments.Identifiers }}{{ $ids.Set . (print $prefix .) }}{{ end -}}
+{{- range .headings }}{{ $ids.Set . (print $prefix .) }}{{ end -}}
+{{- $tokens := partial "print/html-tokens.html" $body -}}
+{{- if findRE `(?i)data-td-print-local|td-tabs` $body 1 -}}
+  {{- range $tokens -}}
+    {{- $tag := index . 1 -}}
+    {{- if or (not $tag) (not (findRE `(?i)data-td-print-local|td-tabs` $tag 1)) }}{{ continue }}{{ end -}}
+    {{- $id := "" -}}
+    {{- $local := false -}}
+    {{- range findRESubmatch `(?is)\s+([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?` $tag -}}
+      {{- $name := lower (index . 1) -}}
+      {{- $value := htmlUnescape (or (index . 2) (index . 3) (index . 4)) -}}
+      {{- if eq $name "id" }}{{ $id = $value }}{{ end -}}
+      {{- if or (eq $name "data-td-print-local") (and (eq $name "class") (findRE `(?i)^<div\s` $tag 1) (findRE `(?:^|\s)td-tabs(?:__panel)?(?:\s|$)` $value 1)) }}{{ $local = true }}{{ end -}}
+    {{- end -}}
+    {{- if and $local $id }}{{ $ids.Set $id (print $prefix $id) }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not (or $ids.Values (strings.Contains $body "fn")) }}{{ return ($body | safeHTML) }}{{ end -}}
+{{- return partial "print/rewrite-tags.html" (dict "tokens" $tokens "ids" $ids.Values "prefix" $prefix "permalink" $page.RelPermalink) -}}

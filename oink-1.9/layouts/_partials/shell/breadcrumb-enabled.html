@@ -1,0 +1,22 @@
+{{- /* A top-level node already repeats its own section/taxonomy title in the
+     page heading. Hide that redundant one-item trail while leaving leaf pages
+     and nested sections unchanged. The caller still owns the surrounding
+     topline, so page actions keep the same position. */ -}}
+{{- /* Blog defaults off; a page or cascade can opt back in. */ -}}
+{{- $fallback := ne .Type "blog" -}}
+{{- $enabled := $fallback -}}
+{{- if not (isset .Params "breadcrumb") -}}
+  {{- $enabled = partialCached "validate.html" (dict
+      "value" .Site.Params.ui.breadcrumb "kind" "bool" "fallback" $fallback
+      "key" "params.ui.breadcrumb" "where" "") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "breadcrumb" $fallback -}}
+{{- else -}}
+  {{- $enabled = partial "validate.html" (dict
+      "value" .Params.breadcrumb "kind" "bool" "fallback" $fallback
+      "key" "params.ui.breadcrumb" "where" .Path) -}}
+{{- end -}}
+{{- with .Parent -}}
+  {{- if and (not $.IsPage) .IsHome -}}
+    {{- $enabled = false -}}
+  {{- end -}}
+{{- end -}}
+{{- return $enabled -}}

@@ -1,0 +1,39 @@
+{{- $collecting := eq hugo.Context.MarkupScope "td-book-targets" -}}
+{{- if and hugo.Context.MarkupScope (not $collecting) -}}
+  {{- range templates.Current.Ancestors -}}
+    {{- if eq .Name "_partials/book/target-entries.html" }}{{ $collecting = true }}{{ break }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $collecting -}}
+{{- $page := .page -}}
+{{- $kind := .kind | default "fig" -}}
+{{- $format := partial "content/markup-format.html" $page -}}
+{{- $aggregate := and (eq $format "print") ($page.Store.Get "tdBookAggregate") -}}
+{{- $entries := slice -}}
+{{- $root := partial "shell/sidebar-root.html" $page -}}
+{{- $sequence := partialCached "shell/nav-flatten.html" (dict "page" $page "root" $root) $page.Site.BaseURL (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Type -}}
+{{- range $sequence -}}
+  {{- if eq . $page }}{{ continue }}{{ end -}}
+  {{- range partialCached "book/target-entries.html" . .Site.BaseURL .Language.Lang .Site.Version.Name .Site.Role.Name .Path -}}
+    {{- if eq .kind $kind }}{{ $entries = $entries | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- if $entries -}}
+  {{- if eq $format "markdown" -}}
+  {{- $rows := slice -}}
+  {{- range $entries -}}
+    {{- $label := partial "book/label.html" . -}}
+    {{- $caption := partial "content/markdown-escape.html" .caption -}}
+    {{- $href := printf "%s#%s" .page.RelPermalink .id | partial "content/markdown-url.html" -}}
+    {{- $rows = $rows | append (printf "- [%s](%s)%s" $label $href (cond (ne $caption "") (printf " — %s" $caption) "")) -}}
+  {{- end -}}
+  {{- delimit $rows "\n" | safeHTML -}}
+  {{- else -}}
+<ol class="td-book-figures td-book-figures--{{ $kind }}">
+  {{- range $entries }}
+  <li><a{{ if $aggregate }} data-td-book-member="{{ .page.Path }}" data-td-book-reader-url="{{ .page.RelPermalink }}#{{ .id }}"{{ end }} href="{{ if $aggregate }}#{{ .id }}{{ else }}{{ .page.RelPermalink }}#{{ .id }}{{ end }}"><span class="td-book-label">{{ partial "book/label.html" . }}</span>{{ with .caption }} <span class="td-book-figures__caption">— {{ . }}</span>{{ end }}</a></li>
+  {{- end }}
+</ol>
+  {{- end -}}
+{{- end -}}
+{{- end -}}

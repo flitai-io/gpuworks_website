@@ -1,0 +1,31 @@
+{{- $page := . -}}
+{{- $format := lower ($page.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $types := partialCached "shell/pager-types.html" $page.Site.Home $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+
+{{- $enabled := and (eq $format "html") (in $types $page.Type) -}}
+{{- if isset $page.Params "pager" -}}
+  {{- if ne (printf "%T" $page.Params.pager) "bool" -}}
+    {{- warnf "front matter pager must be a boolean at %s; ignoring the override" $page.Path -}}
+  {{- else }}{{ $enabled = and (eq $format "html") $page.Params.pager }}{{ end -}}
+{{- end -}}
+
+{{- /* Blog lists own pagination, not a link into the article sequence. */ -}}
+{{- if and (eq $page.Type "blog") (not $page.IsPage) }}{{ $enabled = false }}{{ end -}}
+
+{{- $prev := false -}}
+{{- $next := false -}}
+{{- if $enabled -}}
+  {{- $root := partial "shell/sidebar-root.html" $page -}}
+  {{- $pages := partialCached "shell/nav-flatten.html"
+      (dict "page" $page "root" $root)
+      $page.Site.BaseURL (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Type -}}
+  {{- $neighbors := partialCached "shell/nav-neighbors.html"
+      $pages
+      $page.Site.BaseURL (or $root.RelPermalink $root.Path) $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name $page.Type -}}
+  {{- with index $neighbors $page.Path -}}
+    {{- $prev = .prev -}}
+    {{- $next = .next -}}
+  {{- end -}}
+{{- end -}}
+
+{{- return (dict "enabled" $enabled "prev" $prev "next" $next) -}}

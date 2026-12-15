@@ -1,0 +1,4 @@
+{{- /* Local-only badge data. A direct parameter is the generic API; the
+     brand.metrics fallback keeps the already deployed PGSTY data shape useful
+     without any client-side request. */ -}}
+{{- return partialCached "landing/github-stars-cached.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}

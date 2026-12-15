@@ -1,0 +1,23 @@
+{{- /* A complete document is intentional. A block-only 404 can be paired
+     with an alternate-output base template during multilingual concurrent
+     builds; this page must always use the interactive document shell. */ -}}
+{{- .Page.Store.Set "tdOutputFormat" "html" -}}
+<!doctype html>
+<html{{ partial "shell/document-attrs.html" (dict "page" .) }}>
+  <head>{{ partial "head.html" . }}</head>
+  <body class="td-404">
+    {{ partial "skip-link.html" . }}
+    {{ if partial "shell/navbar-enabled.html" . }}{{ partial "navbar.html" . }}{{ end }}
+    <div class="container-fluid td-default td-outer">
+      <main id="td-main-content" class="td-main" tabindex="-1">
+        <div class="td-content">
+          <h1>{{ T "error_404_title" }}</h1>
+          <p>{{ T "error_404_body" }}</p>
+          {{ with partialCached "content/reader-home.html" .Site .Site }}<p><a href="{{ .href }}"{{ with .linkAttr }}{{ . }}{{ end }}>{{ T "error_404_home" }}</a></p>{{ end }}
+        </div>
+      </main>
+      {{ partial "footer.html" . }}
+    </div>
+    {{ partial "scripts.html" . }}
+  </body>
+</html>

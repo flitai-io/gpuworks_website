@@ -1,0 +1,87 @@
+{{- /* Language-correct figure/table/equation or arbitrary fragment link. */ -}}
+{{- partial "content/shortcode-params.html" (dict "shortcode" . "allowed" (slice "fig" "tbl" "eq" "eg" "page" "anchor")) -}}
+{{- $params := dict -}}
+{{- if .IsNamedParams }}{{ $params = .Params }}{{ end -}}
+{{- $kinds := slice -}}
+{{- range $kind := slice "fig" "tbl" "eq" "eg" -}}
+  {{- if isset $params $kind }}{{ $kinds = $kinds | append $kind }}{{ end -}}
+{{- end -}}
+{{- if gt (len $kinds) 1 }}{{ warnf "shortcode %q accepts only one of fig, tbl, eq, or eg at %s; using the first" .Name .Position }}{{ end -}}
+{{- $kind := "" -}}
+{{- $num := "" -}}
+{{- if gt (len $kinds) 0 -}}
+  {{- $kind = index $kinds 0 -}}
+  {{- $num = partial "book/validate-num.html" (dict "name" .Name "value" (.Get $kind) "position" .Position) -}}
+{{- end -}}
+{{- $hasAnchor := isset $params "anchor" -}}
+{{- $anchor := "" -}}
+{{- if $hasAnchor }}{{ $anchor = partial "book/validate-id.html" (dict "name" .Name "value" (.Get "anchor") "position" .Position) }}{{ end -}}
+{{- $missingTarget := not (or $anchor (and $kind $num)) -}}
+{{- if $missingTarget }}{{ warnf "shortcode %q requires fig, tbl, eq, eg, or anchor at %s; rendering the text without a link" .Name .Position }}{{ end -}}
+{{- if and (not $anchor) (not $missingTarget) }}{{ $anchor = printf "%s-%s" $kind $num }}{{ end -}}
+{{- $pageRef := "" -}}
+{{- $targetPage := .Page -}}
+{{- if isset $params "page" -}}
+  {{- $pageRef = .Get "page" -}}
+  {{- if or (ne (printf "%T" $pageRef) "string") (not (strings.TrimSpace $pageRef)) }}{{ warnf "shortcode %q: page must be a non-empty string at %s; resolving on this page" .Name .Position }}{{ $pageRef = "" }}{{ end -}}
+  {{- $pageRef = strings.TrimSpace $pageRef -}}
+  {{- if $pageRef -}}
+    {{- $targetPage = .Page.GetPage $pageRef | default (.Page.Site.GetPage $pageRef) -}}
+    {{- if not $targetPage }}{{ warnf "shortcode %q: page %q was not found in language %s at %s; rendering the text without a link" .Name $pageRef .Page.Language.Lang .Position }}{{ $missingTarget = true }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Registration is diagnostic only; rendering never depends on target order. */ -}}
+{{- .Page.Store.SetInMap "tdBookXrefs" (printf "%08d" .Ordinal) (dict
+  "kind" $kind "num" $num "anchor" $anchor "pageRef" $pageRef
+  "targetPage" $targetPage "position" .Position
+) -}}
+{{- $href := printf "#%s" $anchor -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
+{{- if and $pageRef $targetPage -}}
+  {{- $href = "" -}}
+  {{- if partial "content/renders-page.html" $targetPage -}}
+    {{- $output := $targetPage.OutputFormats.Get "html" -}}
+    {{- if and (not $output) (eq $format "markdown") }}{{ $output = $targetPage.OutputFormats.Get "markdown" }}{{ end -}}
+    {{- with $output }}{{ $href = printf "%s#%s" .RelPermalink $anchor }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $inner := strings.TrimSpace (printf "%s" .InnerDeindent) -}}
+{{- $label := "" -}}
+{{- if $inner -}}
+  {{- if ne $format "markdown" }}{{ $label = .Page.RenderString (dict "display" "inline") $inner }}{{ end -}}
+{{- else if $kind -}}
+  {{- $label = partial "book/label.html" (dict "kind" $kind "num" $num) -}}
+{{- else if $anchor -}}
+  {{- warnf "shortcode %q: an anchor-only reference requires inner link text at %s; using the anchor as its text" .Name .Position -}}
+  {{- $label = $anchor -}}
+{{- end -}}
+{{- $member := "" -}}
+{{- $readerHref := $href -}}
+{{- if and (eq $format "print") (.Page.Store.Get "tdBookAggregate") $targetPage -}}
+  {{- $navRoot := partial "shell/sidebar-root.html" .Page -}}
+  {{- $inAggregate := or (eq $targetPage $navRoot) ($targetPage.IsDescendant $navRoot) -}}
+  {{- if and $inAggregate (partial "content/renders-page.html" $targetPage) (partial "shell/nav-page-enabled.html" $targetPage) -}}
+    {{- $member = $targetPage.Path -}}
+    {{- if $targetPage.Fragments.Identifiers.Contains $anchor -}}
+      {{- $anchor = partial "book/aggregate-heading-anchor.html" (dict "page" $targetPage "anchor" $anchor) -}}
+    {{- end -}}
+    {{- $href = printf "#%s" $anchor -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (not $missingTarget) (not $href) -}}
+  {{- warnf "shortcode %q: page %q has no published target for %s at %s; rendering the text without a link" .Name $pageRef $format .Position -}}
+  {{- $missingTarget = true -}}
+{{- end -}}
+{{- if eq $format "markdown" -}}
+  {{- $markdownText := $inner -}}
+  {{- if not $markdownText }}{{ $markdownText = $label | plainify }}{{ end -}}
+  {{- if $missingTarget -}}
+    {{- $markdownText | safeHTML -}}
+  {{- else -}}
+    {{- printf "[%s](%s)" $markdownText (partial "content/markdown-url.html" $href) | safeHTML -}}
+  {{- end -}}
+{{- else if $missingTarget -}}
+{{ $label }}
+{{- else -}}
+<a class="td-book-xref{{ with $kind }} td-book-xref--{{ . }}{{ end }}"{{ with $member }} data-td-book-member="{{ . }}" data-td-book-reader-url="{{ $readerHref }}"{{ end }} href="{{ $href }}"{{ with $kind }} data-td-book-kind="{{ . }}" data-td-book-num="{{ $num }}"{{ end }}>{{ $label }}</a>
+{{- end -}}

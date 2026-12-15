@@ -1,0 +1,336 @@
+# Alert labels
+callout_caution: 注意
+callout_important: 重要
+callout_note: 說明
+callout_tip: 提示
+callout_warning: 警告
+callout_success: 成功
+callout_danger: 危險
+callout_question: 問題
+callout_example: 範例
+callout_quote: 引用
+callout_details: 詳情
+
+# UI strings. Buttons and similar.
+ui_pager_prev: 上一頁
+ui_pager_next: 下一頁
+ui_search: 搜尋…
+ui_search_scope: 搜尋範圍
+ui_search_scope_all: "全部分區"
+ui_search_partial: '部分符合：{matched}/{total} 個關鍵字'
+ui_search_partial_results: 沒有頁面包含全部關鍵字，以下為部分符合
+ui_search_empty: 找不到結果
+ui_search_loading: 正在載入搜尋索引…
+ui_search_body_load: "搜尋內文（{size}）"
+ui_search_body_loading: "正在載入內文…"
+ui_search_nav: 選擇
+ui_search_open: 開啟
+ui_search_close: 關閉
+ui_palette_actions: 操作
+ui_palette_page_actions: 頁面操作
+ui_palette_preferences: 偏好設定
+ui_palette_commands: 命令
+ui_palette_quick_links: 快速連結
+ui_palette_no_commands: 找不到符合的命令
+ui_palette_choose: 請選擇一項
+ui_palette_action_failed: 無法完成此操作
+ui_palette_pages: 頁面
+ui_palette_index_unavailable: 頁面索引暫時無法使用，操作仍可使用
+ui_sidebar_nav: 章節導覽
+ui_heading_self_link: "連結至此標題"
+ui_field_self_link: 連結至此欄位
+ui_preview_source: Markdown
+ui_preview_rendered: 渲染結果
+ui_main_nav: 主導覽
+ui_home: 首頁
+ui_sidebar_expand: 展開側欄
+ui_sidebar_collapse: 收合側欄
+ui_drawer_open: 開啟導覽
+ui_drawer_close: 關閉導覽
+ui_root_menu_label: "選擇分區"
+ui_tags_title: 標籤
+ui_tag_title: 標籤
+ui_categories_title: 分類
+ui_category_title: 分類
+ui_modules_title: 模組
+ui_module_title: 模組
+ui_authors_title: 作者
+ui_author_title: 作者
+ui_taxonomy_pages:
+  other: '{{ . }} 篇'
+ui_taxonomies_title: '分類法'
+ui_theme_toggle: "切換主題"
+ui_theme_auto: "系統"
+ui_theme_light: "淺色"
+ui_theme_dark: "深色"
+ui_appearance: "外觀"
+ui_appearance_style: "風格"
+ui_appearance_mode: "明暗"
+ui_appearance_close: "關閉外觀設定"
+ui_appearance_unsaved: "瀏覽器未儲存設定，此選擇僅在目前頁面有效。"
+ui_preset_default: "預設"
+ui_preset_paper: "Paper"
+ui_preset_slate: "Slate"
+ui_preset_ink: "Ink"
+ui_preset_terminal: "Terminal"
+ui_preset_news: "News"
+ui_preset_github: "GitHub"
+ui_page_actions: 操作
+ui_open_in_chatgpt: 在 ChatGPT 中開啟
+ui_open_in_claude: 在 Claude 中開啟
+ui_open_in_prompt: 請閱讀 %s 的內容，以便我就此向你提問。
+ui_toc_hide: 隱藏目錄
+ui_toc_show: 顯示目錄
+ui_role: "空間"
+ui_version: 版本
+ui_language_select: 選擇語言
+language_suggest_label: "語言建議"
+language_suggest_message: "本頁也有{{ .Language }}版。"
+language_suggest_action: "閱讀{{ .Language }}版"
+language_suggest_close: "關閉語言建議"
+ui_announcement_label: "公告"
+ui_announcement_close: "關閉公告"
+ui_language_switch: 切換語言
+
+
+# Footer text
+footer_all_rights_reserved: 保留所有權利
+
+ui_footer_collapse: "隱藏頁尾連結"
+ui_footer_expand: "顯示頁尾連結"
+
+# Post (blog, article, etc.)
+post_last_mod: 最後更新於
+post_upstream: "{{ .work }}，{{ .copyright }}，依 {{ .license }} 授權使用，詳見{{ .notice }}。"
+post_upstream_adapted: 本頁改編自 {{ .work }}，{{ .copyright }}，依 {{ .license }} 授權，詳見{{ .notice }}與{{ .history }}。
+post_upstream_adapted_plain: 本頁改編自 {{ .work }}，{{ .copyright }}，依 {{ .license }} 授權，詳見{{ .notice }}。
+post_upstream_notice: 歸屬聲明
+post_upstream_history: 修改歷史
+post_translated: 本頁為譯文，如有出入以{{ .original }}為準。
+post_translated_original: 原文
+post_edit_this: 編輯目前頁面
+post_view_markdown: 檢視 Markdown 原始碼
+post_create_child_page: 建立子頁面
+post_create_issue: 建立文件議題
+post_create_project_issue: 建立專案議題
+post_reading_time: "分鐘閱讀"
+post_less_than_a_minute_read: "不足 1 分鐘"
+post_word_count: '{{ .Count }} 字'
+post_reading_minutes: '{{ .Minutes }} 分鐘'
+post_read_original: 閱讀原文
+
+# Print support
+print_printable_section: 這是本節的多頁可列印檢視。
+print_click_to_print: 點選此處列印
+print_show_regular: 返回此頁面的標準檢視
+print_entire_section: 列印完整章節
+
+# Feedback
+feedback_question: "本頁對你有幫助嗎？"
+feedback_positive: 是
+feedback_negative: 否
+feedback_thanks: "感謝回饋，我們會據此改進本頁內容。"
+feedback_reason_prompt: "遇到什麼問題？（選填）"
+feedback_reason_missing: 缺少必要資訊
+feedback_reason_outdated: 內容錯誤或已過時
+feedback_reason_failed: 操作步驟沒有生效
+feedback_reason_unclear: 內容難以理解
+feedback_details: 在留言區補充詳情
+feedback_change: 修改回饋
+
+# Table of contents
+toc_on_this_page: 目錄
+
+# Error pages
+error_404_title: 頁面不存在
+error_404_body: >-
+  抱歉，該頁面不存在。可以從首頁重新開始。
+error_404_home: 返回首頁
+
+# OINK UI additions.
+ui_search_results: '找到 {count} 筆結果'
+ui_skip_to_content: 跳至主要內容
+ui_copy_markdown: "複製 Markdown"
+ui_copy_success: 已複製 Markdown
+ui_copy_error: 無法複製 Markdown
+ui_share: 分享
+ui_share_email: 郵件
+ui_share_qr: 使用 QR Code 分享
+ui_share_qr_scan: 掃描以開啟此頁
+ui_copy_link: 複製連結
+ui_copy_link_success: 已複製連結
+ui_copy_link_error: 無法複製連結
+ui_code_copy_label: 複製程式碼
+ui_code_copied: 已複製
+ui_code_copy_error: 複製失敗
+ui_code_show_all: 顯示全部 {{ .Count }} 行
+ui_code_collapse: 收合程式碼
+ui_tabs_label: 分頁
+ui_pricing_featured: 推薦
+ui_pricing_included: 包含
+ui_pricing_excluded: 不包含
+ui_marquee_pause: 暫停捲動
+ui_kbd_with: 加
+ui_single_key_shortcuts: 啟用快速鍵
+ui_keyboard_shortcuts: "熱鍵說明"
+ui_shortcut_tree_move: 在側欄中移動
+ui_shortcut_tree_toggle: 收合/展開章節
+ui_shortcut_tree_open: 開啟目前頁面
+ui_shortcut_page_move: 上一頁/下一頁
+ui_shortcut_search: 搜尋
+ui_shortcut_commands: 命令面板
+ui_shortcut_reading_mode: "禪意模式"
+ui_shortcut_language: 切換語言
+ui_shortcut_theme: 切換明暗
+ui_shortcut_style: 切換風格
+ui_shortcut_route: "切換分區"
+ui_shortcut_group_navigation: 導覽
+ui_shortcut_group_actions: 操作
+ui_shortcut_group_view: 樣式
+ui_shortcut_heading_move: 上一個/下一個錨點
+ui_shortcut_role: "切換空間"
+ui_shortcut_version: 切換版本
+ui_shortcut_history: 瀏覽紀錄
+ui_shortcut_home: 回到首頁
+ui_shortcut_expand_all: 展開/收合全部
+ui_shortcut_page_width: 頁面寬度
+ui_history_search: 搜尋瀏覽紀錄
+ui_history_empty: 尚無瀏覽紀錄
+ui_history_clear: 清除紀錄
+ui_history_cleared: 已清除瀏覽紀錄
+ui_history_remove: 刪除
+ui_history_removed: 已從瀏覽紀錄中刪除
+ui_page_annotation: 頁面資訊
+ui_backlinks: 反向連結
+ui_backlinks_more: "再顯示 {{ . }} 筆"
+ui_field_required: 必填
+ui_action_unavailable: "暫時無法使用"
+ui_image_zoom_dialog: 圖片預覽
+ui_image_zoom_open: 開啟圖片預覽
+ui_image_zoom_close: 關閉圖片預覽
+ui_print_page: 列印此頁
+ui_sidebar_expand_section: 展開章節
+ui_sidebar_collapse_section: 收合章節
+ui_asciinema_timer: 播放時間
+ui_openapi_spec: OpenAPI 規格檔案
+ui_release_view: "檢視版本"
+ui_release_source: 原始碼
+ui_release_released: 發布於
+ui_assets_file: 檔案
+ui_assets_checksum: "檢查碼"
+ui_assets_copy: "複製檢查碼"
+ui_assets_copied: 已複製
+ui_assets_copy_all: "複製全部檢查碼"
+ui_assets_download: "下載檔案"
+ui_download_channels: "下載管道"
+ui_download_unpublished: 待發布
+
+# Version banner
+version_banner_reading: "你正在閱讀 {{ .Version }} 版文件。最新版本為 {{ .Latest }}。"
+version_banner_page_archived: "本頁是 {{ .Version }} 版的封存快照。"
+version_banner_archived: "說明文件 {{ .Version }} 版本已不再積極維護，你目前瀏覽的是一份封存快照。"
+version_banner_latest: 最新說明文件請參閱 {{ .Link }}。
+version_banner_latest_link: 最新版本
+
+# Comments
+comments_title: "留言"
+comments_error: "無法載入留言。"
+comments_noscript: 載入留言需要啟用 JavaScript。
+comments_noscript_link: 在 GitHub 上檢視討論。
+
+# LLM 頁面操作
+ui_open_in_prompt_label: 就本頁提問
+ui_view_history: 檢視編輯歷史
+ui_table_scroll: "可橫向捲動的表格"
+ui_table_expand: "展開表格"
+ui_table_reader: "表格閱讀器"
+ui_table_reader_scroll: "表格內容，可水平與垂直捲動"
+ui_filetree_divider: "拖曳以調整目錄樹備註欄寬度"
+book_figure: 圖
+book_table: 表
+book_equation: 公式
+book_example: 範例
+book_toc: 全書目錄
+book_draft: 草稿
+book_draft_notice: 本章仍在修訂中。
+contributors_count: 位貢獻者
+
+# Article series
+ui_series_title: 系列
+ui_series_part: "第 {{ .Part }}/{{ .Total }} 篇"
+
+ui_list_separator: 、
+
+# Footer text
+post_meta_by_in: "{{ .Authors }} 發布於 {{ .Section }}"
+post_meta_in: "發布於 {{ .Section }}"
+
+ui_blog_index_toggle: 切換版面配置
+
+# Markdown output
+markdown_llms_index: "LLMS 索引："
+markdown_backlinks: "反向連結："
+markdown_section_pages: "本節頁面："
+
+ui_diagram_picture: "圖形"
+ui_diagram_copy_source: "複製原始碼"
+ui_drawio_edit: "在 Draw.io 中編輯"
+ui_diagram_expand: 放大圖表並檢視原始碼
+ui_diagram_zoom_dialog: 圖表預覽
+ui_diagram_zoom_close: 關閉圖表預覽
+ui_diagram_zoom_in: 放大
+ui_diagram_zoom_out: 縮小
+ui_diagram_error: 圖表無法呈現
+ui_diagram_fit: 符合視窗大小
+ui_diagram_download: 下載 SVG
+ui_diagram_download_started: 已開始下載 SVG
+ui_diagram_download_error: 無法下載 SVG
+
+# Expo icon tooltips and accessible names.
+ui_expo_layout: "圖片版面配置"
+ui_expo_wall: "展牆"
+ui_expo_cards: "卡片"
+ui_expo_seamless: "無縫"
+ui_expo_size: "圖片大小"
+ui_expo_fit: "原尺寸或適應螢幕"
+ui_expo_expand: "放大至適合畫面"
+ui_expo_original: "開啟原圖"
+ui_expo_locate: "在相簿中定位"
+ui_expo_play: "播放動圖"
+ui_expo_pause: "暫停動圖"
+ui_expo_prev: "上一張"
+ui_expo_next: "下一張"
+
+# Translation comparison reader
+ui_compare_view: '雙欄檢視'
+ui_compare_sync: '同步捲動'
+ui_compare_sync_approximate: '兩頁的部分標題不同，相符標題之間的位置為估算結果。'
+ui_compare_sync_progress: '沒有可用於對齊兩頁的共同標題，將依全文閱讀進度同步。'
+ui_compare_sync_unavailable: '標題重複或順序不一致，無法同步。'
+ui_shortcut_compare: '開啟雙欄檢視'
+ui_shortcut_compare_versions: "對照版本"
+ui_compare_version_select: "選擇版本"
+ui_compare_error: "無法載入此頁面。"
+ui_compare_loading: '載入中…'
+ui_compare_retry: '重試'
+
+ui_pagination: 分頁導覽
+ui_breadcrumb: 麵包屑導覽
+ui_nav_more: "更多導覽"
+
+ui_video_play: "播放影片"
+ui_video_open: "在影片網站開啟"
+ui_media_play: "播放"
+ui_media_pause: "暫停"
+ui_media_seek: "播放進度"
+ui_media_speed: "播放速度"
+ui_media_captions: "字幕"
+ui_media_mute: "靜音"
+ui_media_volume: "音量"
+ui_media_fullscreen: "全螢幕"
+ui_social_view_original: "檢視原文"
+ui_map_label: "地圖"
+ui_map_open_osm: "在 OpenStreetMap 中開啟"
+ui_map_load: "載入地圖"
+ui_repository: "儲存庫"
+ui_copy_version_link: "複製 {{ .Version }} 連結"

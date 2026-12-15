@@ -1,0 +1,178 @@
+{{- $config := partial "shell/config.html" . -}}
+
+# {{ .Site.Title -}}
+
+{{ with .Description | strings.TrimSpace }}
+
+> {{ replace . "\n" "\n> " -}}
+
+{{ end -}}
+
+{{/* Main content ------------------------------------------------------- */}}
+
+## Site index
+
+{{ with or (.Site.Home.OutputFormats.Get "markdown") (partial "content/published-html.html" .Site.Home) -}}
+- [Home page]( {{- partial "content/markdown-url.html" .Permalink -}} )
+{{ end -}}
+{{ with .Site.GetPage "/AGENTS.md" -}}
+  {{ if partial "content/renders-page.html" . -}}
+    {{ with or (.OutputFormats.Get "markdown") . -}}
+      {{ with .Permalink }}- [AGENTS.md]({{ partial "content/markdown-url.html" . }}){{ "\n" }}{{ end -}}
+    {{ end -}}
+  {{- end -}}
+{{ end -}}
+{{ with .Site.Home.OutputFormats.Get "navjson" -}}
+  {{- /* The machine navigation tree, when this language publishes one. */ -}}
+  - [navigation.json]( {{- partial "content/markdown-url.html" .Permalink -}} ) {{- "\n" -}}
+{{ end -}}
+
+{{/* llms.txt indexes this site's own content. Menus routinely carry off-site
+navigation (repository, issue tracker, chat); those are chrome, not content, and
+listing them here dilutes the index and fails the markdown-link expectations
+that agent-docs tooling applies to llms.txt entries. */ -}}
+{{ $siteHost := lower (urls.Parse .Site.BaseURL).Host -}}
+{{ range partialCached "content/role-menus.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+  {{ $url := "" -}}
+  {{ $description := "" -}}
+  {{ $onSite := true -}}
+  {{ with and .Page (partial "content/renders-page.html" .Page) .Page.Permalink .Page -}}
+    {{ $url = .Permalink -}}
+    {{ with .OutputFormats.Get "markdown" -}}
+      {{ $url = .Permalink -}}
+    {{ end -}}
+    {{ $description = .Description | strings.TrimSpace | replaceRE `\s+` " " -}}
+  {{ else -}}
+    {{ $value := or .PageRef .MenuConfig.URL -}}
+    {{ if not $value }}{{ continue }}{{ end -}}
+    {{ $parsedEntry := try (urls.Parse $value) -}}
+    {{ if $parsedEntry.Err -}}
+      {{ $onSite = false -}}
+    {{ else -}}
+      {{ $u := $parsedEntry.Value -}}
+      {{ if or (and $u.Scheme (not (in (slice "http" "https") $u.Scheme))) (hasPrefix $value "#") -}}
+        {{ $onSite = false -}}
+      {{ else if and $u.Host (ne (lower $u.Host) $siteHost) -}}
+        {{ $onSite = false -}}
+      {{ else -}}
+        {{ $link := partial "content/menu-link.html" (dict "page" $ "entry" .) -}}
+        {{ if or $link.crossRole (in (slice "missing" "role") $link.state) }}{{ continue }}{{ end -}}
+        {{ $url = ((urls.Parse $.Site.BaseURL).ResolveReference (urls.Parse $link.href)).String -}}
+      {{ end -}}
+    {{ end -}}
+  {{ end -}}
+  {{ if $onSite -}}
+  - [{{ template "llms-label" .Name }}]({{ partial "content/markdown-url.html" $url }}){{ with $description }}: {{ . }}{{ end }} {{- "\n" -}}
+  {{ end -}}
+{{ end -}}
+
+{{/* Documentation ----------------------------------------------------- */ -}}
+
+{{/* The docs root is whatever params.ui.docs_section names, not a literal
+"docs": shell/config.html is the single resolver for it. Every documentation
+page is listed, not only the sections, because an index that stops at the
+section level tells an agent nothing about what the site actually documents. */ -}}
+{{ $docs := .Site.GetPage (printf "/%s" $config.docsSection) -}}
+{{ if and (not $docs) (eq .Site.Home.Type "docs") }}{{ $docs = .Site.Home }}{{ end -}}
+{{ with $docs -}}
+  {{ $sections := where .Sections "Site.Home" $.Site.Home -}}
+  {{ $pages := where .RegularPages "Site.Home" $.Site.Home -}}
+  {{ if or $pages $sections -}}
+    {{ "\n" -}}
+
+    ## Documentation index
+
+    {{- "\n\n" -}}
+    {{ range $sections -}}
+      {{ template "llms-entry" (dict "page" . "depth" 0) -}}
+      {{ range where .RegularPagesRecursive "Site.Home" $.Site.Home -}}
+        {{ template "llms-entry" (dict "page" . "depth" 1) -}}
+      {{ end -}}
+    {{ end -}}
+    {{ range $pages -}}
+      {{ template "llms-entry" (dict "page" . "depth" 0) -}}
+    {{ end -}}
+  {{ end -}}
+{{ end -}}
+
+{{/* Full-text bundles -------------------------------------------------- */ -}}
+
+{{/* Discovery belongs in the index file: list every top-level section that
+opted into the LLMSFULL bundle in this language. Sites without bundles emit
+nothing here. */ -}}
+{{ $bundleLines := slice -}}
+{{ range $section := where .Site.Home.Sections "Site.Home" .Site.Home -}}
+  {{ if not (partial "content/renders-page.html" $section) }}{{ continue }}{{ end -}}
+  {{ with $section.OutputFormats.Get "llmsfull" -}}
+    {{ $label := replace (replace (replace ($section.LinkTitle | default $section.Title | strings.TrimSpace | replaceRE `\s+` " ") "\\" "\\\\") "[" "\\[") "]" "\\]" -}}
+    {{ $bundleLines = $bundleLines | append (printf "- [%s](%s)"
+        $label (partial "content/markdown-url.html" .Permalink)) -}}
+  {{ end -}}
+{{ end -}}
+{{ with $bundleLines -}}
+  {{ "\n" -}}
+
+  ## Full-text bundles
+
+  {{- "\n\n" -}}
+  {{ range . }}{{ . }}{{ "\n" }}{{ end -}}
+{{ end -}}
+
+{{/* Multilingual sites ------------------------------------------------------- */ -}}
+
+{{ $languages := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+{{ if gt (len $languages) 1 -}}
+  {{ "\n" -}}
+
+  ## Site locales
+
+  {{- "\n\n" -}}
+  {{ range $languages -}}
+    {{ $home := .Home -}}
+    {{ if not (partial "content/renders-page.html" $home) }}{{ continue }}{{ end -}}
+    {{ $url := $home.Permalink -}}
+    {{ with $home.OutputFormats.Get "markdown" -}}
+      {{ $url = .Permalink -}}
+    {{ end -}}
+    - [{{ template "llms-label" ($home.Language.Label | default $home.Language.Lang) }}]({{ partial "content/markdown-url.html" $url }}) {{- "\n" -}}
+  {{ end -}}
+{{ end -}}
+
+{{ $versions := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "version") .Site.Language.Lang .Site.Version.Name .Site.Role.Name "version" -}}
+{{ if gt (len $versions) 1 -}}
+  {{ "\n" -}}
+
+  ## Site versions
+
+  {{- "\n\n" -}}
+  {{ range $versions -}}
+    {{ if not (partial "content/renders-page.html" .Home) }}{{ continue }}{{ end -}}
+    {{ $url := .Home.Permalink -}}
+    {{ with .Home.OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end -}}
+    - [{{ template "llms-label" .Version.Name }}]({{ partial "content/markdown-url.html" $url }}) {{- "\n" -}}
+  {{ end -}}
+{{ end -}}
+
+{{- define "llms-label" -}}
+  {{- replace (replace (replace (printf "%v" . | strings.TrimSpace | replaceRE `\s+` " ") "\\" "\\\\") "[" "\\[") "]" "\\]" -}}
+{{- end -}}
+
+{{/* A page that Hugo never renders (`build.render: never`, sidebar dividers)
+     has no permalink and must not become a dead link in the index. */ -}}
+{{- define "llms-entry" -}}
+  {{- $page := .page -}}
+  {{- if and (not $page.Params.sidebar_divider) (partial "content/renders-page.html" $page) -}}
+  {{- with $page.Permalink -}}
+    {{- $url := . -}}
+    {{- with $page.OutputFormats.Get "markdown" -}}
+      {{- $url = .Permalink -}}
+    {{- end -}}
+    {{- $title := replace (replace (replace ($page.LinkTitle | default $page.Title | strings.TrimSpace | replaceRE `\s+` " ") "\\" "\\\\") "[" "\\[") "]" "\\]" -}}
+    {{- $description := $page.Description | strings.TrimSpace | replaceRE `\s+` " " -}}
+    {{- $indent := strings.Repeat $.depth "  " -}}
+    {{- printf "%s- [%s](%s)" $indent $title (partial "content/markdown-url.html" $url) -}}
+    {{- with $description }}: {{ . }}{{ end -}}
+    {{- "\n" -}}
+  {{- end -}}
+  {{- end -}}
+{{- end -}}

@@ -1,0 +1,57 @@
+{{- $page := .page -}}
+{{- $scope := .opts.scope -}}
+{{- $previousFormat := $page.Store.Get "tdOutputFormat" -}}
+{{- $fallback := not (isset . "content") -}}
+{{- $markup := $page.Markup -}}
+{{- if $fallback -}}
+  {{- $otherOutput := or ($page.AlternativeOutputFormats.Get "html") (ne $page.RelPermalink .html.RelPermalink) -}}
+  {{- if or (not .publishingHTML) $otherOutput (and $previousFormat (ne $previousFormat "html")) -}}
+    {{- $markup = $page.Markup "td-search-html" -}}
+  {{- else if not $previousFormat -}}
+    {{- /* Initialize the ordinary HTML renderer, including a page outside
+         the selected segment. Its layout owns the flag until its next output. */ -}}
+    {{- $page.Store.Set "tdOutputFormat" "html" -}}
+  {{- end -}}
+{{- end -}}
+{{- $rendered := $markup.Render -}}
+{{- $summary := $page.Description | htmlUnescape | strings.TrimSpace -}}
+{{- if not $summary -}}
+  {{- $summary = $rendered.Summary.Text | plainify | htmlUnescape | strings.TrimSpace -}}
+{{- end -}}
+{{- $sections := dict -}}
+{{- if ne $scope "title" -}}
+  {{- $content := .content -}}
+  {{- if $fallback }}{{ $content = $rendered.Content }}{{ end -}}
+  {{- $sections = partial "search/sections.html" (dict "page" $page "scope" $scope "content" $content) -}}
+{{- end -}}
+{{- $plain := $sections.body -}}
+{{- if and (not $plain) (or (not $summary) (eq $scope "content")) -}}
+  {{- $plain = $rendered.Plain | htmlUnescape -}}
+{{- end -}}
+{{- $ref := .html.RelPermalink -}}
+{{- $fields := dict "ref" $ref "title" $page.Title "categories" ($page.Params.categories | default "")
+    "tags" ($page.Params.tags | default "") "excerpt" (or $summary $plain | truncate .opts.summaryLength | htmlUnescape) -}}
+{{- with $sections.sections }}{{ $fields = merge $fields (dict "sections" .) }}{{ end -}}
+{{- if ne $scope "title" }}{{ $fields = merge $fields (dict "headings" (delimit $sections.headings " ")) }}{{ end -}}
+{{- if in (slice "summary" "content") $scope }}{{ $fields = merge $fields (dict "description" $summary) }}{{ end -}}
+{{- if eq $scope "content" }}{{ $fields = merge $fields (dict "body" $plain) }}{{ end -}}
+{{- $doc := merge (partial "search/metadata.html" $page) $fields -}}
+{{- /* encoding/json sorts string keys. Split the metadata at "body" once so
+     either representation can be written without keeping a second full body.
+     The required "ref" guarantees at least one key after "body". */ -}}
+{{- $before := newScratch -}}
+{{- $after := newScratch -}}
+{{- range $key, $value := $doc -}}
+  {{- if lt $key "body" }}{{ $before.Set $key $value }}{{ else if gt $key "body" }}{{ $after.Set $key $value }}{{ end -}}
+{{- end -}}
+{{- $prefix := "{" -}}
+{{- with $before.Values }}{{ $prefix = printf "%s," (strings.TrimSuffix "}" (. | jsonify)) }}{{ end -}}
+{{- $tail := strings.TrimPrefix "{" ($after.Values | jsonify) -}}
+{{- $body := "" -}}
+{{- $bytes := add (len $prefix) (len $tail) -}}
+{{- if isset $doc "body" -}}
+  {{- $body = $doc.body | jsonify -}}
+  {{- $bytes = add $bytes (len $body) 8 -}}
+{{- end -}}
+{{- return (dict "prefix" $prefix "tail" $tail "body" $body "moveBody" (and $ref $doc.body true)
+                  "ref" ($ref | jsonify) "bytes" $bytes) -}}

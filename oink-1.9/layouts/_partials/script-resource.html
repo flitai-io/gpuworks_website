@@ -1,0 +1,11 @@
+{{- /* Publish one optional first-party runtime chunk with `defer` so chunks
+     download in parallel without blocking HTML parsing while still executing
+     in exact document order before DOMContentLoaded. Critical synchronous
+     bundles (actions.js, core.js) use script-sync-resource.html instead. */ -}}
+{{- $script := .members | resources.Concat .target -}}
+{{- if hugo.IsProduction -}}
+  {{- $script = $script | minify | fingerprint -}}
+  <script defer src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- else -}}
+  <script defer src="{{ $script.RelPermalink }}"></script>
+{{- end -}}

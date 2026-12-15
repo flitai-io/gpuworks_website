@@ -1,0 +1,34 @@
+{{- if partial "shell/search-enabled.html" . -}}
+  {{- $cfg := partialCached "search/config.html" . .Site -}}
+  {{- /* Only the uncached layout → scripts → dialog path schedules a Defer.
+       Direct, cached and already-deferred callers can compose this partial. */ -}}
+  {{- $defer := and $cfg.defer (try (and (eq templates.Current.Level 2) (not templates.Current.Key)
+        (not templates.Current.Parent.Key) (eq templates.Current.Parent.Name "_partials/scripts.html"))).Value (eq .Site.Home site.Home) -}}
+  {{- $entries := $cfg.cache.Get "entries" -}}
+  {{- if and $defer $entries (not ($entries.Get (print "done:" .Path))) (.Store.Get "tdSearchRenderedHTML") (in (slice "page" "section") .Kind) -}}
+    {{- $selection := partialCached "search/index-pages.html" .Site .Site -}}
+    {{- with $selection.formats.Get .Path -}}
+      {{- $opts := partialCached "search/index-options.html" $.Site $.Site -}}
+      {{- $entries.Set $.Path (partial "search/page-entry.html" (dict "page" $ "opts" $opts "html" . "content" $.Content)) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* One worker assembles while Site.Current still identifies this site.
+       Other workers can finish their pages without waiting on the index lock. */ -}}
+  {{- $resources := false -}}
+  {{- if or (not $defer) (eq $cfg.owner .Path) -}}
+    {{- $resources = partialCached "search/index-resources.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+    {{- $cfg.cache.Set "resources" $resources -}}
+    {{- $cfg.cache.Delete "entries" -}}
+  {{- end -}}
+  {{- if $defer -}}
+    {{- $section := "" -}}
+    {{- with .FirstSection }}{{ $section = .Path }}{{ end -}}
+    {{- $key := slice .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name $section | jsonify -}}
+    {{- $data := dict "page" . "shared" $cfg.cache -}}
+    {{- with (templates.Defer (dict "key" $key "data" $data)) -}}
+      {{- partial "shell/search-dialog-content.html" (dict "page" .page "search" (.shared.Get "resources")) -}}
+    {{- end -}}
+  {{- else -}}
+    {{- partial "shell/search-dialog-content.html" (dict "page" . "search" $resources) -}}
+  {{- end -}}
+{{- end -}}

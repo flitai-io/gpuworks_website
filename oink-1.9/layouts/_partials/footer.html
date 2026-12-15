@@ -1,0 +1,18 @@
+{{- /* One <footer> per page. The column grid and the copyright row are two
+       regions of the same site footer; emitting each as its own <footer> gave
+       the page two contentinfo landmarks. `footer_style` picks the shape:
+       fat (grid + line, the default), slim (line only), none. A fat footer
+       without any footer data degrades to slim. */ -}}
+{{- $style := partial "footer-style.html" . -}}
+{{- if ne $style "none" -}}
+{{- $data := dict -}}
+{{- if eq $style "fat" }}{{ $data = partial "footer-data.html" . }}{{ end -}}
+{{- if or $data.brand $data.columns -}}
+<footer class="d-print-none" data-td-shell-footer>
+  {{- partial "footer-grid.html" (dict "page" . "data" $data) }}
+  {{ partial "shell/footer-line.html" (dict "page" . "nested" true "collapsible" true) }}
+</footer>
+{{- else -}}
+{{ partial "shell/footer-line.html" . }}
+{{- end -}}
+{{- end -}}

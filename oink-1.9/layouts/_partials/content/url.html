@@ -1,0 +1,44 @@
+{{- $check := partial "content/url-parse.html" . -}}
+{{- $position := .position | default "unknown position" -}}
+{{- $kind := .kind | default "link" -}}
+{{- $ok := $check.valid -}}
+{{- $raw := $check.raw -}}
+{{- $scheme := $check.scheme -}}
+{{- $urlPath := $check.path -}}
+{{- $parsed := $check.parsed -}}
+
+{{- $href := "" -}}
+{{- $linkAttr := "" -}}
+{{- $markdownURL := "" -}}
+{{- if $ok -}}
+  {{- $href = $raw -}}
+  {{- if not $scheme -}}
+    {{- if and .page (in (slice "link" "web") $kind) -}}
+      {{- $markdownBody := and (eq $kind "link") (eq (partial "content/markup-format.html" .page) "markdown") -}}
+      {{- $link := partial "content/configured-link.html" (dict "page" .page "value" $raw "root" .root "quiet" $markdownBody "where" .where "shown" .shown "position" $position) -}}
+      {{- $href = $link.href -}}
+      {{- if $markdownBody -}}
+        {{- $identity := partialCached "content/version-identity.html" .page .page.Language.Lang .page.Site.Version.Name .page.Site.Role.Name -}}
+        {{- /* markdown-document resolves this destination after RenderShortcodes.
+               Preserve an explicit default-version prefix until that pass. */ -}}
+        {{- if $identity.matrix }}{{ $markdownURL = $raw }}{{ end -}}
+      {{- end -}}
+      {{- with $link.marker -}}
+        {{- $linkAttr = printf ` data-td-link="%s"` . -}}
+      {{- end -}}
+    {{- else if not (or (hasPrefix $raw "#") (hasPrefix $raw "?")) -}}
+      {{- $href = strings.TrimPrefix "/" $raw | relURL -}}
+    {{- end -}}
+    {{- with .rssPage -}}
+      {{- $base := .Permalink -}}
+      {{- with .OutputFormats.Get "html" }}{{ $base = .Permalink }}{{ end -}}
+      {{- $href = ((urls.Parse $base).ResolveReference (urls.Parse $href)).String -}}
+    {{- end -}}
+  {{- else if and .page (in (slice "link" "web") $kind) $parsed.Host (not .page.Site.Version.IsDefault) (eq (lower $parsed.Host) (lower (urls.Parse .page.Site.BaseURL).Host)) -}}
+    {{- $linkAttr = ` data-td-link="external"` -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict
+  "href" $href "linkAttr" ($linkAttr | safeHTMLAttr) "markdown" (partial "content/markdown-url.html" (or $markdownURL $href)) "external" (and $ok (ne $scheme "")) "valid" $ok
+  "raw" (cond $ok $raw "") "scheme" (cond $ok $scheme "") "path" (cond $ok $urlPath "")
+) -}}

@@ -1,0 +1,57 @@
+{{- $config := .config -}}
+{{- $highlighted := .highlighted -}}
+{{- $hlStr := printf "%s" $highlighted -}}
+{{- if strings.Contains $config.classes "td-code-command" -}}
+  {{- $classTokens := findRE `\S+` $config.classes -}}
+  {{- if and (in $classTokens "td-code-command") (findRE `class="[^"]*\b(ln|lnt|lntable)\b` $hlStr) -}}
+    {{- warnf "code block: td-code-command cannot use rendered line numbers at %s; using the regular block" $config.position -}}
+    {{- $classTokens = complement (slice "td-code-command") $classTokens -}}
+    {{- $config = merge $config (dict "classes" (delimit $classTokens " ")) -}}
+  {{- end -}}
+{{- end -}}
+{{- if and $config.wrap (strings.Contains $hlStr "lntable") -}}
+  {{- warnf "code block: wrap=true is incompatible with rendered table line numbers at %s; disabling wrapping (use lineNos=inline to keep it)" $config.position -}}
+  {{- $classTokens := complement (slice "td-code--wrap") (findRE `\S+` $config.classes) -}}
+  {{- $config = merge $config (dict "wrap" false "classes" (delimit $classTokens " ")) -}}
+{{- end -}}
+{{- if and (ne $config.outputFormat "markdown") (strings.Contains $hlStr ` id="`) -}}
+  {{- range findRESubmatch `\sid="([^"]+)"` $hlStr -}}
+    {{- $registered := partial "code/register-id.html" (dict
+      "page" $config.page "id" (index . 1) "owner" $config.ownerKey
+      "position" $config.position
+    ) -}}
+  {{- end -}}
+{{- end -}}
+{{- if or $config.copyEnabled $config.collapsible -}}
+  {{- $config.page.Store.Set "hasCodeRuntime" true -}}
+{{- end -}}
+<div class="{{ $config.classes }}" id="{{ $config.rootID }}" data-td-code
+     {{- if $config.autoID }} data-td-code-auto-id{{ end }}
+     data-td-language="{{ $config.language }}" data-td-line-count="{{ $config.lineCount }}"
+     {{- if $config.collapsible }} data-td-collapse-lines="{{ $config.collapseLines }}"{{ end }}
+     {{- if $config.label }} role="group" aria-label="{{ $config.label }}"
+     {{- else if $config.filename }} role="group" aria-labelledby="{{ $config.filenameID }}"{{ end }}
+     {{- if $config.genericAttributes }}{{ partial "content/attrs.html" $config.genericAttributes }}{{ end }}>
+  {{- if $config.filename }}
+  <div class="td-code__header">
+    <span class="td-code__filename" id="{{ $config.filenameID }}" title="{{ $config.filename }}">{{ $config.filename }}</span>
+    {{- partial "code/actions.html" (dict "config" $config) -}}
+  </div>
+  {{- else }}
+    {{- partial "code/actions.html" (dict "config" $config "compact" true) -}}
+  {{- end }}
+  <div class="td-code__viewport" id="{{ $config.rootID }}-viewport" data-td-code-viewport>
+    {{- $highlighted -}}
+  </div>
+  {{- if $config.collapsible }}
+  <button class="td-code__expand" type="button" hidden data-td-code-expand
+          data-td-label-expand="{{ T "ui_code_show_all" (dict "Count" $config.lineCount) }}"
+          data-td-label-collapse="{{ T "ui_code_collapse" }}"
+          aria-controls="{{ $config.rootID }}-viewport" aria-expanded="false">
+    <span>{{ T "ui_code_show_all" (dict "Count" $config.lineCount) }}</span>
+  </button>
+  {{- end }}
+  {{- if $config.copyEnabled }}
+  <span class="visually-hidden" role="status" aria-live="polite" data-td-code-status></span>
+  {{- end }}
+</div>

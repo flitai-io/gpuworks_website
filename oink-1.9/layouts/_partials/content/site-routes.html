@@ -1,0 +1,70 @@
+{{- /* Index each site's published addresses once. Hugo emits aliases for
+       rendered, permalinkable HTML outputs. All output formats can be
+       addressed by their published filename. */ -}}
+{{- $home := .Home -}}
+{{- $known := gt (len $home.OutputFormats) 0 -}}
+{{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+{{- $base := urls.Parse .BaseURL -}}
+{{- $hrefRoot := partial "content/escape-path.html" $root -}}
+{{- $origin := print $base.Scheme "://" $base.Host $hrefRoot -}}
+{{- $routes := newScratch -}}
+{{- $emitAliases := (partialCached "hugo/site-config.html" . .).emitAliases -}}
+{{- if or $known .Pages -}}
+  {{- $prefix := print $root "/" -}}
+  {{- $baseDir := strings.TrimSuffix "/" $base.Path -}}
+  {{- $dimensions := strings.TrimPrefix $baseDir $root -}}
+  {{- if strings.Contains $dimensions "%" }}{{ $dimensions = (urls.Parse $dimensions).Path }}{{ end -}}
+  {{- $siteDir := print $baseDir $dimensions -}}
+  {{- $hostDir := cond hugo.IsMultihost .Language.Lang "" -}}
+  {{- $published := strings.TrimSuffix "/" (path.Join "/" $hostDir $dimensions) -}}
+  {{- /* Standalone sitemaps are absent from Pages. Hugo can publish the
+         default language's map under /en/ even when its home is at /. */ -}}
+  {{- with .GetPage "/_sitemap" -}}
+    {{- with .OutputFormats.Get "sitemap" -}}
+      {{- $address := (urls.Parse .Permalink).Path -}}
+      {{- $routes.SetInMap "outputs" (print "/" (path.Base $address)) . -}}
+      {{- $routes.SetInMap "outputs" (strings.TrimPrefix $siteDir $address) . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- with .GetPage "/_sitemapindex" -}}
+    {{- with .OutputFormats.Get "sitemapindex" -}}
+      {{- $routes.SetInMap "sitemapIndex" (print "/" (path.Base (urls.Parse .Permalink).Path)) . -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $page := .Pages -}}
+    {{- if or (ne $page.Site.Home $home) (and $page.Params.build (not (partial "content/renders-page.html" $page))) }}{{ continue }}{{ end -}}
+    {{- $pageShared := partial "content/version-shared.html" $page -}}
+    {{- $pageAliases := and $emitAliases $page.Params.aliases -}}
+    {{- range $page.OutputFormats -}}
+      {{- $address := .RelPermalink -}}
+      {{- if hasPrefix $address $prefix -}}
+        {{- $path := strings.TrimPrefix $root $address -}}
+        {{- if strings.Contains $path "%" }}{{ $path = (urls.Parse $path).Path }}{{ end -}}
+        {{- $key := strings.TrimSuffix "/" $path | default "/" -}}
+        {{- $routes.SetInMap (cond (eq (lower .Format.Name) "html") "pages" "outputs") $key . -}}
+        {{- if $pageShared }}{{ $routes.SetInMap "shared" $key true }}{{ end -}}
+      {{- end -}}
+      {{- /* A page that is not rendered has no output formats, so it
+             publishes no alias either; the home need not be rendered. */ -}}
+      {{- if and $pageAliases .Format.IsHTML .Format.Permalinkable -}}
+        {{- range partial "content/output-aliases.html" (dict "page" $page "output" .) -}}
+          {{- if or (eq . $published) (hasPrefix . (print $published "/")) -}}
+            {{- $aliasKey := strings.TrimPrefix $published . | default "/" -}}
+            {{- $routes.SetInMap "aliases" $aliasKey true -}}
+            {{- if $pageShared }}{{ $routes.SetInMap "aliasShared" $aliasKey true }}{{ end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A page published at an address answers it before an alias there, so
+       only the page's own declaration decides whether the address is shared. */ -}}
+{{- $published := merge ($routes.Get "pages" | default dict) ($routes.Get "outputs" | default dict) -}}
+{{- range $key, $_ := $routes.Get "aliasShared" | default dict -}}
+  {{- if not (index $published $key) }}{{ $routes.SetInMap "shared" $key true }}{{ end -}}
+{{- end -}}
+{{- return (dict "known" $known "root" $root "hrefRoot" $hrefRoot "origin" $origin "aliases" ($routes.Get "aliases" | default dict)
+  "pages" ($routes.Get "pages" | default dict) "outputs" ($routes.Get "outputs" | default dict)
+  "shared" ($routes.Get "shared" | default dict)
+  "sitemapIndex" ($routes.Get "sitemapIndex" | default dict)) -}}

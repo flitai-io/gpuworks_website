@@ -1,0 +1,43 @@
+{{- $localHref := "" -}}
+{{- $destination := .Destination -}}
+{{- $lookupMiss := false -}}
+{{- /* Most manual links name an ordinary local page. A registered archive keeps
+       its authored address even when GetPage knows a page with that path. */ -}}
+{{- $page := .PageInner -}}
+{{- $site := $page.Site -}}
+{{- $path := index (split $destination "#") 0 -}}
+{{- $fragment := strings.TrimPrefix $path $destination -}}
+{{- $local := and $path (not (strings.ContainsAny $fragment "\\ \t\r\n%")) (not (strings.ContainsAny $path `.:?#%\`)) (not (hasPrefix $destination "//")) -}}
+{{- if and $local $site.Params.versions (hasPrefix $path "/") -}}
+  {{- $archives := partialCached "content/archive-directories.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+  {{- $local = not (and $archives.pattern (findRE $archives.pattern $path 1)) -}}
+{{- end -}}
+{{- /* A leading version, language or role (/v1/both/) names that dimension even
+       when this site has a source page at the same logical path. */ -}}
+{{- if and $local (hasPrefix $path "/") (partial "content/dimension-path.html" (dict "site" $site "path" $path "withBase" true)) -}}
+  {{- $local = false -}}
+{{- end -}}
+{{- if $local -}}
+  {{- with $page.GetPage $path -}}
+    {{- with .RelPermalink }}{{ $localHref = print . $fragment }}{{ end -}}
+    {{- if and .Params.build (not (partial "content/renders-page.html" .)) }}{{ $localHref = "" }}{{ end -}}
+  {{- else -}}
+    {{- $lookupMiss = not $fragment -}}
+  {{- end -}}
+{{- end -}}
+{{- if $localHref -}}
+<a href="{{ $localHref }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- else -}}
+  {{- /* Decode Markdown escapes before local page lookup. Keep complete
+         external URLs as supplied by Hugo, including literal autolinks. */ -}}
+  {{- if and (strings.Contains $destination `\`) (not (findRE `^(?:[A-Za-z][A-Za-z0-9+.-]*:|//)` $destination 1)) -}}
+    {{- $destination = replaceRE `\\([[:punct:]])` "$1" $destination -}}
+  {{- end -}}
+  {{- $link := partial "content/site-link.html" (dict "page" $page "value" $destination "hook" . "lookupMiss" $lookupMiss) -}}
+  {{- if $link.unsupportedScheme -}}
+    {{- warnf "unsupported Markdown link scheme %q at %s; omitting link" $link.unsupportedScheme $page.Path -}}
+    {{- .Text -}}
+  {{- else if $link.href -}}
+<a href="{{ $link.href }}"{{ with $link.marker }} data-td-link="{{ . }}"{{ end }}{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+  {{- else }}{{ .Text }}{{ end -}}
+{{- end -}}

@@ -1,0 +1,57 @@
+{{- /* Transitive counterparts of this page within the same role across native
+     versions and translations. Navigation home fallbacks and external archives
+     never qualify. URLs retain any deployment subpath, and target languages
+     must also enable comparison so their pages carry the pane bootstrap. */ -}}
+{{- $targets := slice -}}
+{{- $format := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $archivePage := 1 -}}
+{{- if and (eq $format "html") (.Store.Get "tdBlogPaginated") }}{{ $archivePage = .Paginator.PageNumber }}{{ end -}}
+{{- $emptySite := partialCached "content/site-empty.html" .Site .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- if and (not $emptySite) (partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name) (eq $format "html") .File (in (slice "docs" "book" "blog") .Type) (not .Draft) (le $archivePage 1) -}}
+  {{- $roleName := .Site.Role.Name -}}
+  {{- $roleIdx := partialCached "content/role-index.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+  {{- $roleDesc := index $roleIdx.byName $roleName -}}
+  {{- $visited := dict (printf "%s|%s" .Site.Version.Name .Language.Lang) . -}}
+  {{- $frontier := slice . -}}
+  {{- range $roleDesc.allSites -}}
+    {{- if eq (len $frontier) 0 }}{{ break }}{{ end -}}
+    {{- $next := slice -}}
+    {{- range $node := $frontier -}}
+      {{- $neighbors := slice -}}
+      {{- range $node.Rotate "version" }}{{ $neighbors = $neighbors | append . }}{{ end -}}
+      {{- range $node.AllTranslations }}{{ $neighbors = $neighbors | append . }}{{ end -}}
+      {{- range $cand := $neighbors -}}
+        {{- if ne $cand.Site.Role.Name $roleName }}{{ continue }}{{ end -}}
+        {{- $candKey := printf "%s|%s" $cand.Site.Version.Name $cand.Language.Lang -}}
+        {{- if not (isset $visited $candKey) -}}
+          {{- $visited = merge $visited (dict $candKey $cand) -}}
+          {{- $next = $next | append $cand -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $frontier = $next -}}
+  {{- end -}}
+  {{- $origin := urls.Parse .Permalink -}}
+  {{- range $ver := $roleDesc.versions -}}
+    {{- range $lang := $roleDesc.languages -}}
+      {{- if and (eq $ver $.Site.Version.Name) (eq $lang $.Language.Lang) }}{{ continue }}{{ end -}}
+      {{- with index $visited (printf "%s|%s" $ver $lang) -}}
+        {{- $cand := . -}}
+        {{- $targetOrigin := urls.Parse $cand.Permalink -}}
+        {{- if and (not $cand.Draft) (in (slice "docs" "book" "blog") $cand.Type) (eq $origin.Scheme $targetOrigin.Scheme) (eq $origin.Host $targetOrigin.Host) (partialCached "compare/enabled.html" $cand $cand.Site.BaseURL $cand.Site.Language.Lang $cand.Site.Version.Name $cand.Site.Role.Name) -}}
+          {{- with partial "content/published-html.html" $cand -}}
+            {{- $targets = $targets | append (dict
+              "url" .RelPermalink
+              "code" ($cand.Language.Locale | default $cand.Language.Lang | replaceRE "_" "-")
+              "direction" ($cand.Language.Direction | default "ltr")
+              "label" ($cand.Language.Label | default $cand.Language.Lang)
+              "version" $ver
+              "latest" (eq $ver $roleDesc.defaultVersion)
+            ) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $targets -}}

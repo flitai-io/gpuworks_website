@@ -1,0 +1,63 @@
+{{- /* Accepts a page, or a dict {page, nested}. `nested: true` renders a <div>
+       instead of a <footer>: a page must not carry two contentinfo landmarks,
+       and the landing page already wraps this row in its own <footer>. */ -}}
+{{- $p := . -}}
+{{- $nested := false -}}
+{{- $collapsible := false -}}
+{{- if reflect.IsMap . -}}
+  {{- $p = .page -}}
+  {{- $nested = .nested | default false -}}
+  {{- $collapsible = .collapsible | default false -}}
+{{- end -}}
+{{- with $p -}}
+{{- $centerHTML := partial "shell/footer-line-center.html" . -}}
+{{- /* Composed rather than branched: splitting an element across the arms of a
+       conditional leaves Go's HTML template parser with unbalanced tags.
+       `data-td-shell-footer` marks the page's one footer block for the
+       footer-offset measurement in docs-shell.js; when nested, the wrapping
+       <footer> in footer.html carries it instead. */ -}}
+{{- $tag := cond $nested "div" "footer" -}}
+{{- $attr := cond $nested "" " data-td-shell-footer" -}}
+{{- $langPeers := partialCached "content/site-peers.html" (dict "site" .Site "dimension" "language") .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name "language" -}}
+{{- $multiLang := gt (len $langPeers) 1 -}}
+{{- $hasVersions := partialCached "content/has-versions.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{ printf `<%s class="td-shell-footline d-print-none"%s>` $tag $attr | safeHTML }}
+  {{- with (partial "footer/copyright.html" .) }}
+  <div class="td-shell-footline__copy">{{ . }}</div>
+  {{- end }}
+  {{- with $centerHTML }}
+  <div class="td-shell-footline__center">{{ . }}</div>
+  {{- end }}
+  <div class="td-shell-footline__right">
+    {{- /* Persistent utility dock for every rendered footer style. Controls
+         keep the same order (role, language, version, theme, help) and open
+         upward from the bottom bar. */ -}}
+    {{ partial "navbar-role-selector.html" (dict "page" . "mode" "footer") }}
+    {{ if $multiLang }}{{ partial "language-selector.html" (dict "page" . "class" "td-shell-footline__language" "icon" "shell") }}{{ end }}
+    {{- if or (not $multiLang) (le (len (partialCached "language-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink)) 1) }}
+      {{- with (partial "landing/alt-site.html" .) }}
+    <a class="td-shell-iconbtn td-shell-footline__language" href="{{ .url }}" target="_blank" rel="noopener noreferrer"
+      title="{{ .label }}" aria-label="{{ .label }}">{{ partialCached "shell/icon.html" "languages" "footer-alt-language" }}</a>
+      {{- end }}
+    {{- end }}
+    {{- if and $hasVersions (partialCached "content/version-targets.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path .RelPermalink) }}
+    <div class="td-shell-footline__version">
+      {{ partial "navbar-version-selector.html" (dict "page" . "dropup" true "iconOnly" true) }}
+    </div>
+    {{- end }}
+    {{ partial "shell/appearance-menu.html" (dict "page" . "context" "footer" "class" "td-shell-footline__theme td-appearance--up" "trigger" "td-shell-iconbtn") }}
+    {{ partial "shell/keyboard-help.html" . }}
+    {{- if $collapsible }}
+    {{- /* Collapses the fat footer above this line; footer-collapse.js owns the
+         behavior and persists the choice in localStorage. */}}
+    <button type="button" class="td-shell-footline__toggle" data-td-footer-toggle
+      aria-expanded="true" aria-controls="td-site-footer"
+      title="{{ T "ui_footer_collapse" }}" aria-label="{{ T "ui_footer_collapse" }}"
+      data-td-label-collapse="{{ T "ui_footer_collapse" }}"
+      data-td-label-expand="{{ T "ui_footer_expand" }}">
+      {{- partialCached "shell/icon.html" "chevron-down" "chevron-down" -}}
+    </button>
+    {{- end }}
+  </div>
+{{ printf "</%s>" $tag | safeHTML }}
+{{- end -}}

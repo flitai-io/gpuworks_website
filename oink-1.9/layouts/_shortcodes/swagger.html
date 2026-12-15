@@ -1,0 +1,32 @@
+{{- /* Embed Swagger UI. Required named parameter: src. Only the HTML output
+       embeds the explorer; print, Markdown, and RSS get a static link to the
+       specification and register no runtime. The initializer lives in
+       js/chunks/swagger-init.js and pins validatorUrl to null, so a same-
+       origin spec page never contacts the online validator. */ -}}
+{{- partial "content/shortcode-params.html" (dict "shortcode" . "allowed" (slice "src")) -}}
+{{- $ok := true -}}
+{{- if or (not .IsNamedParams) (not (isset .Params "src")) -}}
+  {{- warnf "shortcode %q requires named parameter src at %s; rendering nothing" .Name .Position -}}
+  {{- $ok = false -}}
+{{- end -}}
+{{- $validated := dict "valid" false -}}
+{{- if $ok -}}
+  {{- $validated = partial "content/url.html" (dict
+    "name" .Name "parameter" "src" "position" .Position "value" (.Get "src") "kind" "image"
+  ) -}}
+  {{- $ok = $validated.valid -}}
+{{- end -}}
+{{- if $ok -}}
+{{- $format := partial "content/markup-format.html" .Page -}}
+{{- if eq $format "markdown" -}}
+[{{ partial "content/markdown-escape.html" (T "ui_openapi_spec") }}]({{ $validated.markdown }})
+{{- else if eq $format "rss" -}}
+<p><a href="{{ $validated.href }}">{{ $validated.href }}</a></p>
+{{- else if eq $format "print" -}}
+<p class="td-swagger-print">{{ T "ui_openapi_spec" }} — <a href="{{ $validated.href }}">{{ $validated.href }}</a></p>
+{{- else -}}
+{{- $id := printf "td-swagger-%s-%s" (md5 .Page.RelPermalink | truncate 8 "") (partial "content/shortcode-ordinal.html" .) -}}
+{{- .Page.Store.Set "hasSwagger" true -}}
+<div id="{{ $id }}" class="td-swagger-ui" data-td-swagger data-td-spec-url="{{ $validated.href }}"></div>
+{{- end -}}
+{{- end -}}

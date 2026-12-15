@@ -1,0 +1,13 @@
+{{- if ne .Kind "404" -}}
+{{- $seo := partial "seo/state.html" . -}}
+<link rel="canonical" href="{{ $seo.canonical }}">
+{{ range $seo.alternates -}}
+<link rel="alternate" hreflang="{{ .code }}" href="{{ .permalink }}">
+{{ end -}}
+{{ with $seo.xDefault -}}
+<link rel="alternate" hreflang="x-default" href="{{ . }}">
+{{ end -}}
+{{ range where $seo.alternates "active" false -}}
+<meta property="og:locale:alternate" content="{{ .locale }}">
+{{ end -}}
+{{ end -}}

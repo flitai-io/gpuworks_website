@@ -1,0 +1,32 @@
+{{- /* Effective SEO state for the active render pass (including pagination and Print). */ -}}
+{{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if ne $outputFormat "html" -}}
+  {{- $output := or (.OutputFormats.Get "html") (.OutputFormats.Get $outputFormat) . -}}
+  {{- return (dict "robots" "noindex, nofollow"
+      "canonical" $output.Permalink "alternates" slice "xDefault" "") -}}
+{{- end -}}
+{{- $base := partialCached "seo/page-state.html" . .Site.BaseURL .Site.Version.Name .Site.Role.Name .Site.Language.Lang .RelPermalink .Path -}}
+{{- $canonical := $base.canonical -}}
+{{- $alternates := $base.alternates -}}
+{{- $xDefault := $base.xDefault -}}
+{{- if .Store.Get "tdBlogPaginated" -}}
+  {{- if gt .Paginator.PageNumber 1 -}}
+    {{- $canonical = partial "seo/page-url.html" . -}}
+    {{- $alternates = slice -}}
+    {{- $xDefault = "" -}}
+  {{- else if $base.canonicalSelf -}}
+    {{- $canonical = partial "seo/page-url.html" . -}}
+  {{- end -}}
+{{- end -}}
+{{- $robots := "index, follow" -}}
+{{- if $base.hardBlock -}}
+  {{- $robots = "noindex, nofollow" -}}
+{{- else if $base.noindex -}}
+  {{- $robots = "noindex, follow" -}}
+{{- end -}}
+{{- return (dict
+  "robots" $robots
+  "canonical" $canonical
+  "alternates" $alternates
+  "xDefault" $xDefault
+) -}}

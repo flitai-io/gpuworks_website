@@ -1,0 +1,83 @@
+{{- /* The layers of each theme stylesheet, in cascade order. A name is a file
+       under assets/css/td/ without its extension; a leading slash names an
+       asset outside that directory.
+
+       Theme pages load `main` plus only the static optional bundles the site
+       configuration or page layout needs: `expo` (Expo and rendered Blog
+       galleries in HTML), `landing-page` (Home and Landing in HTML and
+       Print), `experimental-presets`
+       (sites offering GitHub, Ink, News or Terminal), and `compare` (when
+       opening Duo View on sites with `params.ui.compare: true`).
+
+       The site-owned shell bundles serve custom shells that do not load `main`:
+       `chrome` (tokens, typography, palettes, navbar and appearance controls),
+       `landing` (Landing sections, loaded after `chrome`), `search` (command
+       palette and local search) and `compare` (Duo View).
+
+       Order is the cascade: a later layer wins a tie in specificity. */ -}}
+{{- return (dict
+  "main" (slice
+    "charset" "variables" "bootstrap/root" "bootstrap/reboot"
+    "bootstrap/type" "bootstrap/images" "bootstrap/containers"
+    "bootstrap/grid" "bootstrap/tables" "bootstrap/forms/labels"
+    "bootstrap/forms/form-text" "bootstrap/forms/form-control"
+    "bootstrap/forms/form-select" "bootstrap/forms/form-check"
+    "bootstrap/forms/form-range" "bootstrap/forms/floating-labels"
+    "bootstrap/forms/input-group" "bootstrap/forms/validation"
+    "bootstrap/buttons" "bootstrap/transitions" "bootstrap/dropdown"
+    "bootstrap/button-group" "bootstrap/nav" "bootstrap/navbar"
+    "bootstrap/card" "bootstrap/accordion" "bootstrap/breadcrumb"
+    "bootstrap/pagination" "bootstrap/badge" "bootstrap/alert"
+    "bootstrap/progress" "bootstrap/list-group" "bootstrap/close"
+    "bootstrap/toasts" "bootstrap/modal" "bootstrap/tooltip"
+    "bootstrap/popover" "bootstrap/carousel" "bootstrap/spinners"
+    "bootstrap/offcanvas" "bootstrap/placeholders"
+    "bootstrap/helpers/clearfix" "bootstrap/helpers/color-bg"
+    "bootstrap/helpers/colored-links" "bootstrap/helpers/focus-ring"
+    "bootstrap/helpers/icon-link" "bootstrap/helpers/ratio"
+    "bootstrap/helpers/position" "bootstrap/helpers/stacks"
+    "bootstrap/helpers/visually-hidden" "bootstrap/helpers/stretched-link"
+    "bootstrap/helpers/text-truncation" "bootstrap/helpers/vr"
+    "bootstrap/utilities" "tokens-typography" "utilities" "blog" "byline"
+    "code" "chroma/light" "chroma/theme" "chroma/dark" "chroma/theme-dark"
+    "footer" "table" "breadcrumb" "pager" "backlinks" "release" "book"
+    "contributors" "alerts" "ribbons" "content" "share" "giscus" "search"
+    "language-selector" "version-selector" "main-container" "section-index"
+    "taxonomy" "drawio" "scroll" "shortcodes/steps"
+    "shortcodes/content-primitives" "markers" "timeline" "update" "filetree" "gallery"
+    "media" "social" "map"
+    "tabs" "content-components" "diagram" "swagger" "rtl" "shell/tokens"
+    "shell/layout" "shell/sidebar" "shell/toc" "shell/search" "shell/blog"
+    "shell/featured" "shell/page-context" "shell/compare-entry"
+    "shell/kbd-nav" "/third_party/inter/normal" "/third_party/inter/italic"
+    "/third_party/ibm-plex-sans/normal" "/third_party/ibm-plex-sans/italic"
+    "brand" "site-navbar" "theme-toggle" "appearance" "presets"
+    "accessibility" "print"
+  )
+  "expo" (slice
+    "charset" "expo" "shell/blog-gallery"
+  )
+  "landing-page" (slice
+    "charset" "landing"
+  )
+  "experimental-presets" (slice
+    "charset" "experimental-presets"
+  )
+  "chrome" (slice
+    "charset" "variables" "bootstrap/root"
+    "bootstrap/helpers/visually-hidden" "tokens-typography"
+    "/third_party/inter/normal" "/third_party/inter/italic"
+    "/third_party/ibm-plex-sans/normal" "/third_party/ibm-plex-sans/italic"
+    "brand" "ribbons" "shell/tokens" "language-selector" "version-selector" "site-navbar" "theme-toggle"
+    "appearance" "presets" "experimental-presets"
+  )
+  "landing" (slice
+    "charset" "chroma/dark" "chroma/theme-dark" "landing" "presets" "experimental-presets"
+  )
+  "search" (slice
+    "charset" "shell/search"
+  )
+  "compare" (slice
+    "charset" "shell/compare-entry" "document-compare"
+  )
+) -}}

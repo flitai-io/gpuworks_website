@@ -1,0 +1,29 @@
+{{- $page := . -}}
+{{- $site := $page.Site -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- $emptySite := partialCached "content/site-empty.html" $site $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $noindex := partial "ui-param.html" (dict "page" $page "key" "noindex" "default" false) -}}
+{{- if ne (printf "%T" $noindex) "bool" -}}
+  {{- warnidf (printf "validate:bool:params.ui.noindex:%v" $noindex) "noindex must be true or false; got %q -- using false (check page front matter, cascade, or site params.ui.noindex)" (printf "%v" $noindex) -}}
+  {{- $noindex = false -}}
+{{- end -}}
+{{- $homeRedirect := false -}}
+{{- if $page.IsHome -}}
+  {{- if $emptySite -}}
+    {{- $homeRedirect = true -}}
+  {{- else if and $site.Params.version_home $roleDesc.versioned (ne $site.Version.Name $roleDesc.defaultVersion) -}}
+    {{- $vh := $site.Params.version_home -}}
+    {{- $vhTarget := false -}}
+    {{- if eq (printf "%T" $vh) "string" }}{{ $vhTarget = $site.GetPage $vh }}{{ end -}}
+    {{- if and $vhTarget (not $vhTarget.IsHome) (partial "content/published-html.html" $vhTarget) -}}
+      {{- $homeRedirect = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hardBlock := or (not hugo.IsProduction) (not $roleDesc.index) $emptySite (eq $site.Language.Lang "xx") (eq $page.Kind "404") $homeRedirect -}}
+{{- return (dict
+  "indexable" (and (not $hardBlock) (not $noindex))
+  "noindex" $noindex
+  "hardBlock" $hardBlock
+) -}}

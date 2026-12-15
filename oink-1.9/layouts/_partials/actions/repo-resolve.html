@@ -1,0 +1,166 @@
+{{- /* Hugo has already applied language settings and matched front matter
+       cascades. Resolve one level over the site, with neutral keys first. */ -}}
+{{- $base := .base | default dict -}}
+{{- $page := isset . "base" -}}
+{{- $where := .where -}}
+{{- $prefix := cond $page "front matter repo" "params.repo" -}}
+{{- $raw := .params.repo -}}
+{{- $repo := dict -}}
+{{- if reflect.IsMap $raw -}}
+  {{- $repo = $raw -}}
+{{- else if eq (printf "%T" $raw) "string" -}}
+  {{- $repo = dict "url" $raw -}}
+{{- else if and $page (eq (printf "%T" $raw) "bool") (not $raw) -}}
+  {{- return (dict "disabled" true "docs" dict "product" dict "display" dict "urls" dict) -}}
+{{- else if ne $raw nil -}}
+  {{- warnf "%s must be a repository URL or a map%s at %s; ignoring it" $prefix (cond $page " or false" "") $where -}}
+{{- end -}}
+{{- $aliases := dict "url" "github_repo" "project_url" "github_project_repo" "branch" "github_branch"
+      "subdir" "github_subdir" "path_base" "path_base_for_github_subdir" -}}
+{{- $fields := dict -}}
+{{- $labels := dict -}}
+{{- range $key, $alias := $aliases -}}
+  {{- $value := index $.params $alias -}}
+  {{- if ne $value nil -}}
+    {{- $fields = merge $fields (dict $key $value) -}}
+    {{- $labels = merge $labels (dict $key (print (cond $page "front matter " "params.") $alias)) -}}
+  {{- end -}}
+{{- end -}}
+{{- range $key, $value := $repo -}}
+  {{- if not (or (isset $aliases $key) (in (slice "platform" "project_platform" "label" "urls") $key)) -}}
+    {{- warnf "%s has unknown key %q at %s; ignoring it" $prefix $key $where -}}
+  {{- else if eq $value nil -}}
+    {{- /* An empty YAML field inherits the resolved setting. */ -}}
+  {{- else if and (not $page) (eq (printf "%T" $value) "string") (not (strings.TrimSpace $value)) -}}
+    {{- /* The theme's blank site defaults leave legacy settings in effect. */ -}}
+  {{- else -}}
+    {{- $fields = merge $fields (dict $key $value) -}}
+    {{- $labels = merge $labels (dict $key (print $prefix "." $key)) -}}
+  {{- end -}}
+{{- end -}}
+{{- $docs := partial "actions/repo-endpoint.html" (dict "key" "url" "platformKey" "platform" "previous" $base.docs
+    "label" $labels.url "platformLabel" $labels.platform "fields" $fields "where" $where
+    "legacy" (ne $labels.url (print $prefix ".url"))) -}}
+{{- $product := partial "actions/repo-endpoint.html" (dict "key" "project_url" "platformKey" "project_platform"
+    "previous" $base.product "docs" $docs "label" $labels.project_url "platformLabel" $labels.project_platform
+    "fields" $fields "where" $where "legacy" (ne $labels.project_url (print $prefix ".project_url"))) -}}
+{{- $branch := "main" -}}
+{{- $subdir := "" -}}
+{{- $pathBase := "" -}}
+{{- with $base }}{{ $branch = .branch }}{{ $subdir = .subdir }}{{ $pathBase = .pathBase }}{{ end -}}
+{{- if isset $fields "branch" -}}
+  {{- $value := $fields.branch -}}
+  {{- $branch = "" -}}
+  {{- if ne (printf "%T" $value) "string" -}}
+    {{- warnf "%s must be a string at %s; omitting file actions" $labels.branch $where -}}
+  {{- else if not $value -}}
+    {{- $branch = "main" -}}
+  {{- else if or (findRE `[\x00-\x20\x7f\\?*\[~^:]|\.\.|@\{|//|(^|/)\.|\.lock(/|$)|^[-/]|[./]$` $value) (and (eq $value "HEAD") (not (hasSuffix $labels.branch "github_branch"))) -}}
+    {{- warnf "invalid %s %q at %s; omitting file actions" $labels.branch $value $where -}}
+  {{- else -}}
+    {{- $branch = $value -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $fields "subdir" -}}
+  {{- $value := $fields.subdir -}}
+  {{- $subdir = false -}}
+  {{- if ne (printf "%T" $value) "string" -}}
+    {{- warnf "%s must be a string at %s; omitting file actions" $labels.subdir $where -}}
+  {{- else if and (eq $value ".") (hasSuffix $labels.subdir "github_subdir") -}}
+    {{- $subdir = "" -}}
+  {{- else if findRE `[\x00-\x1f\x7f\\]|(^|/)(\.\.?(/|$)|[A-Za-z]:)` $value -}}
+    {{- warnf "invalid %s %q at %s; omitting file actions" $labels.subdir $value $where -}}
+  {{- else -}}
+    {{- $subdir = strings.Trim $value "/" | replaceRE "//+" "/" -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $fields "path_base" -}}
+  {{- $value := $fields.path_base -}}
+  {{- $from := $value -}}{{- $to := "" -}}
+  {{- $pathBase = false -}}
+  {{- if reflect.IsMap $value -}}
+    {{- $from = $value.from -}}
+    {{- if isset $value "to" }}{{ $to = $value.to }}{{ end -}}
+    {{- range $key, $_ := $value }}{{ if not (in (slice "from" "to") $key) }}{{ warnf "%s has unknown key %q at %s; ignoring it" $labels.path_base $key $where }}{{ end }}{{ end -}}
+  {{- end -}}
+  {{- if and (reflect.IsMap $value) (or (ne (printf "%T" $from) "string") (not $from)) -}}
+    {{- warnf "%s.from must be a non-empty regular expression string at %s; omitting file actions" $labels.path_base $where -}}
+  {{- else if ne (printf "%T" $from) "string" -}}
+    {{- warnf "%s must be a regex string or a {from, to} map at %s; omitting file actions" $labels.path_base $where -}}
+  {{- else if ne (printf "%T" $to) "string" -}}
+    {{- warnf "%s.to must be a string at %s; omitting file actions" $labels.path_base $where -}}
+  {{- else if (try (findRE $from "")).Err -}}
+    {{- warnf "%s has invalid regular expression at %s; omitting file actions" $labels.path_base $where -}}
+  {{- else -}}
+    {{- $pathBase = $value -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $urls := dict -}}
+{{- $actions := slice "edit" "history" "create_child" "create_issue" "create_project_issue" "commit" -}}
+{{- range $action, $value := $base.urls -}}
+  {{- $crossHost := cond (eq $action "create_project_issue")
+        (and $base.product.host (ne $product.host $base.product.host)) (and $base.docs.host (ne $docs.host $base.docs.host)) -}}
+  {{- if or (not $crossHost) (eq (printf "%T" $value) "bool") -}}
+    {{- $urls = merge $urls (dict $action $value) -}}
+  {{- end -}}
+{{- end -}}
+{{- if isset $fields "urls" -}}
+  {{- if not (reflect.IsMap $fields.urls) -}}
+    {{- warnf "%s.urls must be a map at %s; ignoring it" $prefix $where -}}
+  {{- else -}}
+    {{- range $action, $value := $fields.urls -}}
+      {{- $label := print $prefix ".urls." $action -}}
+      {{- if not (in $actions $action) -}}
+        {{- warnf "%s.urls has unknown key %q at %s; ignoring it" $prefix $action $where -}}
+      {{- else if eq (printf "%T" $value) "string" -}}
+        {{- $template := strings.TrimSpace $value -}}
+        {{- if $template -}}
+          {{- $probe := partial "actions/repo-template.html" (dict "action" $action "template" $template "label" $label "where" $where) -}}
+          {{- $urls = merge $urls (dict $action (cond (ne $probe "") $template false)) -}}
+        {{- else if $page -}}
+          {{- $urls = merge $urls (dict $action "") -}}
+        {{- end -}}
+      {{- else if and (eq (printf "%T" $value) "bool") (not $value) -}}
+        {{- $urls = merge $urls (dict $action false) -}}
+      {{- else -}}
+        {{- warnf "%s must be a URL template string or false at %s; omitting it" $label $where -}}
+        {{- $urls = merge $urls (dict $action false) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- range $kind, $endpoint := dict "repository" $docs "project repository" $product -}}
+  {{- if and (eq $endpoint.platform "custom") (eq $endpoint.explicit "auto") -}}
+    {{- $project := eq $kind "project repository" -}}
+    {{- $configured := and $project (eq $product.host $docs.host) -}}
+    {{- range $action, $value := $urls -}}
+      {{- if and (eq $project (eq $action "create_project_issue")) (or (eq (printf "%T" $value) "bool") $value) }}{{ $configured = true }}{{ end -}}
+    {{- end -}}
+    {{- if not $configured -}}
+      {{- warnf "cannot infer %s platform from host %q; set %s or provide custom routes" $kind $endpoint.hostname (cond $project "repo.project_platform" "repo.platform") -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $home := cond (ne $product.url "") $product $docs -}}
+{{- $brand := index (dict "github" "GitHub" "gitlab" "GitLab" "gitea" "Gitea" "forgejo" "Forgejo" "gitee" "Gitee" "gitcode" "GitCode" "custom" (T "ui_repository")) ($home.platform | default "github") -}}
+{{- $label := $base.label | default "" -}}
+{{- if and $base.display (ne $home.host $base.display.host) }}{{ $label = "" }}{{ end -}}
+{{- if isset $fields "label" -}}
+  {{- if eq (printf "%T" $fields.label) "string" -}}
+    {{- $label = strings.TrimSpace $fields.label -}}
+  {{- else -}}
+    {{- warnf "%s.label must be a string at %s; using the platform name" $prefix $where -}}
+    {{- $label = "" -}}
+  {{- end -}}
+{{- end -}}
+{{- $brandKey := $home.platform | default "github" -}}
+{{- $iconKey := cond (in (slice "github" "gitlab" "gitee") $brandKey) $brandKey "git" -}}
+{{- $display := merge $home (dict "label" ($label | default $brand) "iconKey" $iconKey
+      "icon" (print "fa-brands fa-" (cond (eq $iconKey "git") "git-alt" $iconKey))) -}}
+{{- if and $page (eq $raw nil) (or $base.docs.legacy (not $base.docs.url)) (or $base.product.legacy (not $base.product.url)) -}}
+  {{- /* Docsy page overrides have always selected editing destinations only. */ -}}
+  {{- $display = $base.display -}}
+{{- end -}}
+{{- return (dict "docs" $docs "product" $product "display" $display "label" $label
+    "branch" $branch "subdir" $subdir "pathBase" $pathBase "urls" $urls) -}}

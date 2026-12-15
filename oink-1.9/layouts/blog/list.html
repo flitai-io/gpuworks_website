@@ -1,0 +1,53 @@
+{{ define "td-style-layout" -}}
+{{- .Store.Set "tdStyleLayout/html" "blog" -}}
+{{ end -}}
+{{ define "main" -}}
+
+<div class="td-content">
+{{ partial "page-title.html" . }}
+{{ with partial "content/render.html" . }}{{ . }}{{ end -}}
+</div>
+{{ $index := partial "shell/blog-index-state.html" . -}}
+{{ $blogPages := $index.pages -}}
+{{ $mode := $index.mode -}}
+{{ $columns := $index.columns -}}
+{{ $toggle := $index.toggle -}}
+{{ $pager := $index.pager -}}
+{{ $tablePages := slice -}}
+{{ if or (eq $mode "table") $toggle }}{{ $tablePages = $blogPages.ByDate.Reverse }}{{ end -}}
+{{ if $blogPages -}}
+<div class="td-blog-posts" data-td-blog-default="{{ $mode }}"{{ if $toggle }} data-td-blog-forms="all"{{ end }}>
+  {{/* Table view is always a complete, unpaginated archive across the section. */ -}}
+  {{ if or (eq $mode "table") $toggle -}}
+  <table class="td-blog-table" data-td-blog-form="table">
+{{ partialCached "shell/blog-table.html" (dict "section" . "pages" $tablePages) .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name .Path }}
+  </table>
+  {{ end -}}
+  {{ if or (ne $mode "table") $toggle -}}
+  <div class="td-blog-posts__paged">
+    {{ if $index.gallery -}}
+    {{ partial "shell/blog-gallery.html" (dict "page" . "pages" $pager.Pages) -}}
+    {{ end -}}
+    {{ if or (eq $mode "cards") $toggle -}}
+    <div class="td-content-cards td-blog-cards" data-td-blog-form="cards" style="--td-card-columns: {{ $columns }}">
+      {{ range $pager.Pages -}}
+      {{ partial "shell/blog-card.html" . -}}
+      {{ end -}}
+    </div>
+    {{ end -}}
+    {{ if or (eq $mode "list") $toggle -}}
+    <ul class="td-blog-posts-list" data-td-blog-form="list">
+      {{ range $pager.Pages -}}
+      {{ partial "shell/blog-row.html" (dict "page" . "linkImage" false) -}}
+      {{ end -}}
+    </ul>
+    {{ end -}}
+    <div class="td-blog-posts__pagination">
+      {{ partial "pagination.html" . -}}
+    </div>
+  </div>
+  {{ end -}}
+</div>
+{{- end -}}
+{{ partial "page-end.html" . }}
+{{ end -}}

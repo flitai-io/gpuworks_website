@@ -1,0 +1,14 @@
+{{ $isSingle := true -}}
+{{ with .Parent -}}
+  {{ $isSingle = .IsHome -}}
+{{ end -}}
+<nav aria-label="{{ T "ui_breadcrumb" }}" class="td-breadcrumbs
+    {{- if $isSingle }} td-breadcrumbs__single {{- end }}">
+  <ol class="breadcrumb">
+    {{- range partial "shell/breadcrumb-items.html" . }}
+      <li class="breadcrumb-item{{ if .active }} active{{ end }}"{{ if .active }} aria-current="page"{{ end }}>
+        {{ if or .active (not .html) -}}{{ .name }}{{ else }}<a href="{{ .html.RelPermalink }}">{{ .name }}</a>{{ end -}}
+      </li>
+    {{- end }}
+  </ol>
+</nav>

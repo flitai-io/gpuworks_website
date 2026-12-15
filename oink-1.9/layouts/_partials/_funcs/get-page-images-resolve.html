@@ -1,0 +1,41 @@
+{{- /* Feed the shared representative image to Hugo's metadata templates. */ -}}
+{{- $imgs := slice }}
+{{- $resources := .Resources.ByType "image" }}
+{{- $imgParams := slice }}
+
+{{- $found := partialCached "featured-image-resolve.html" . .Site.BaseURL .Language.Lang .RelPermalink }}
+{{- with $found.resource }}
+{{- $imgs = $imgs | append (dict "Image" . "RelPermalink" $found.media.src "Permalink" $found.media.permalink) }}
+{{- else }}
+{{- if $found.href }}
+{{- $imgs = $imgs | append (dict "RelPermalink" $found.href "Permalink" $found.permalink) }}
+{{- else }}
+{{- $imgParams = first 1 (partial "images-param.html" site.Params.images) }}
+{{- end }}
+{{- end }}
+
+{{- range $imgParams }}
+{{- $img := . }}
+{{- $validated := partial "content/url.html" (dict
+  "name" "featured-image" "parameter" "images" "position" $.Path
+  "value" $img "kind" "image"
+) }}
+{{- if $validated.valid -}}
+  {{- if $validated.external }}
+    {{- $imgs = $imgs | append (dict "RelPermalink" $validated.href "Permalink" $validated.raw) }}
+  {{- else }}
+    {{- $suffix := "" -}}
+    {{- if strings.ContainsAny $validated.raw "?#" -}}
+      {{- $parsed := urls.Parse $validated.raw -}}
+      {{- with $parsed.RawQuery }}{{ $suffix = printf "?%s" . }}{{ end -}}
+      {{- with $parsed.EscapedFragment }}{{ $suffix = printf "%s#%s" $suffix . }}{{ end -}}
+    {{- end -}}
+    {{- with or ($resources.GetMatch $validated.path) (resources.GetMatch $validated.path) -}}
+      {{- $imgs = $imgs | append (dict "Image" . "RelPermalink" (print .RelPermalink $suffix) "Permalink" (print .Permalink $suffix)) }}
+    {{- else }}
+      {{- $imgs = $imgs | append (dict "RelPermalink" $validated.href "Permalink" (strings.TrimPrefix "/" $validated.raw | absURL)) }}
+    {{- end }}
+  {{- end }}
+{{- end -}}
+{{- end }}
+{{- return $imgs }}

@@ -1,0 +1,201 @@
+/* Public typography roles. A site changes a role through `params.ui.fonts` or
+   its own CSS. */
+:root {
+  /* The `technical` preset reads UI and prose in the bundled Inter face; the
+     platform stack behind it still renders CJK, emoji, and anything Inter
+     lacks. */
+  --td-ui-font-family: 'Inter', 'Inter Fallback', var(--bs-body-font-family);
+  --td-body-font-family: var(--td-ui-font-family);
+  --td-heading-font-family: var(--td-body-font-family);
+  --td-code-font-family: var(--bs-font-monospace);
+  --td-display-font-family: 'Chakra Petch', var(--td-ui-font-family);
+  --td-meta-font-family: 'IBM Plex Mono', var(--td-code-font-family);
+  /* The wordmark. It follows the display role unless a visual preset gives
+     the wordmark its own face while display headings change. */
+  --td-brand-font-family: var(--td-display-font-family);
+  /* Print keeps its own role so a site can give paper a different face, but
+     the theme ships no print-only font: it follows the body role. */
+  --td-print-font-family: var(--td-body-font-family);
+  /* Emphasis and citation. `OINK Kai` answers only for CJK code points, so
+     Latin in the same phrase keeps the true italic of the role behind it and
+     Han takes Kai upright instead of a synthesized slant. */
+  --td-emphasis-font-family: 'OINK Kai', 'OINK Kai Synth', var(--td-body-font-family);
+  --td-heading-emphasis-font-family: 'OINK Kai', 'OINK Kai Synth', var(--td-heading-font-family);
+  /* Quotations follow the body role unless a preset gives them a hand of
+     their own. */
+  --td-quote-font-family: var(--td-body-font-family);
+}
+
+/* Visual presets restate font roles at (0,1,0). They precede the system
+   block, so `typography: system` still collapses every role to platform faces
+   in every preset, and `params.ui.fonts`, emitted inline after this
+   stylesheet, still beats both. Slate is the `:root` block above.
+
+   Chinese has four skeletons -- Song, Hei, Kai, Fangsong -- and each preset
+   arranges them differently, from fonts the reader already has: no CJK file
+   ships with the theme. Latin and Han agree in class wherever they share a
+   line: a sans with Hei, a serif with Song. A stack names the Latin face
+   first, then the Han faces platform by platform. */
+[data-td-preset='paper'] {
+  /* IBM Plex Sans for UI, prose, headings, and display; Latin first, then the
+     platform CJK sans faces, so Chinese reads in PingFang/YaHei/Noto, never a
+     synthesized fallback. The wordmark keeps the brand face. */
+  --td-ui-font-family:
+      'IBM Plex Sans', 'IBM Plex Sans Fallback', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+      'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC',
+      'Segoe UI', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --td-body-font-family: var(--td-ui-font-family);
+  --td-heading-font-family: var(--td-body-font-family);
+  --td-display-font-family: var(--td-ui-font-family);
+  --td-meta-font-family: var(--td-ui-font-family);
+  --td-brand-font-family: 'Chakra Petch', var(--td-ui-font-family);
+}
+
+[data-td-preset='ink'] {
+  /* Written, not printed: one hand on paper, and one voice on the whole
+     page -- chrome, headings and text alike. Latin takes Palatino, a roman
+     Hermann Zapf drew from Renaissance pen lettering, whose italic is a
+     chancery hand: on Windows Palatino Linotype or Book Antiqua, on Linux
+     URW Palladio or P052. Han takes Kai -- the brush's regular hand -- for
+     headings and for the navigation, search, menus and lists around the
+     text, and Fangsong, the carved hand between Kai and Song, for the text
+     itself, where its thin stroke has room; a system without them sets
+     Song, which a regular-weight heading and open spacing still keep apart
+     from News. The display role (page titles, the Landing hero) and the
+     wordmark take the heading face: Palatino stays readable at every size,
+     where a true chancery reads as ornament. `OINK Kai` and `OINK Fangsong`
+     answer only for Han, so Latin always reaches Palatino. Arabic and
+     Hebrew headings reach a calligraphic face the same way, by glyph:
+     Thuluth on Apple systems or Arabic Typesetting on Windows, and Corsiva
+     Hebrew; no face before them carries those scripts. Emphasis and
+     quotation take Kai through the shared roles. */
+  --td-ui-font-family:
+      Palatino, 'Palatino Linotype', 'Book Antiqua', 'URW Palladio L', P052,
+      'TeX Gyre Pagella', 'OINK Kai', 'OINK Kai Synth', 'Songti SC', 'Noto Serif SC',
+      'Noto Serif CJK SC', 'Source Han Serif SC', STSong, SimSun, serif,
+      'Apple Color Emoji', 'Segoe UI Emoji';
+  --td-body-font-family:
+      Palatino, 'Palatino Linotype', 'Book Antiqua', 'URW Palladio L', P052,
+      'TeX Gyre Pagella', 'OINK Fangsong', 'Songti SC', 'Noto Serif SC',
+      'Noto Serif CJK SC', 'Source Han Serif SC', STSong, SimSun, serif,
+      'Apple Color Emoji', 'Segoe UI Emoji';
+  --td-heading-font-family:
+      'OINK Kai', 'OINK Kai Synth', Palatino, 'Palatino Linotype', 'Book Antiqua',
+      'URW Palladio L', P052, 'TeX Gyre Pagella', 'Songti SC', 'Noto Serif SC',
+      'Noto Serif CJK SC', 'Source Han Serif SC', STSong, SimSun,
+      'Diwan Thuluth', 'Arabic Typesetting', 'Corsiva Hebrew', serif;
+  --td-display-font-family: var(--td-heading-font-family);
+  --td-brand-font-family: var(--td-heading-font-family);
+  --td-meta-font-family: var(--td-ui-font-family);
+  --td-quote-font-family: 'OINK Kai', 'OINK Kai Synth', var(--td-body-font-family);
+}
+
+[data-td-preset='terminal'] {
+  /* One voice, the terminal's: mono in the chrome, the headings and the
+     prose. Han has no mono on most systems, so the prose stack names the
+     platform Hei before the generic, which on Windows would answer with a
+     bitmap Song. Paper output keeps a reading face. Explicit
+     `params.ui.fonts` roles remain authoritative. */
+  --td-ui-font-family: var(--td-code-font-family);
+  --td-body-font-family:
+      'IBM Plex Mono', SFMono-Regular, 'Cascadia Code', 'Roboto Mono', Menlo,
+      Consolas, 'Liberation Mono', 'Sarasa Mono SC', 'Noto Sans Mono CJK SC',
+      'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC',
+      monospace;
+  --td-heading-font-family: var(--td-ui-font-family);
+  --td-display-font-family: var(--td-heading-font-family);
+  --td-brand-font-family: var(--td-ui-font-family);
+  --td-meta-font-family: var(--td-ui-font-family);
+  --td-print-font-family: 'IBM Plex Sans', var(--bs-body-font-family);
+  /* A terminal has no second hand to change to: emphasis keeps the text
+     face and takes the accent in `experimental-presets.css`. */
+  --td-emphasis-font-family: var(--td-body-font-family);
+  --td-heading-emphasis-font-family: var(--td-heading-font-family);
+}
+
+[data-td-preset='news'] {
+  /* Printed, not written: type set by machine. The text is a book serif
+     with Song for Han; headlines are Times New Roman, drawn for The Times
+     and carried by Windows and Apple systems alike (Liberation Serif on
+     Linux), set heavy over Songti's Black weight for Han. The headline stack
+     puts Microsoft YaHei before the generic, so Windows, whose SimSun has no
+     bold, sets a real bold Hei rather than a smeared synthesized one. The
+     wordmark is a masthead in a Didone where the reader has one. The
+     furniture -- navigation, search, menus, lists, table labels, datelines
+     -- is set in the text serif too, so the whole page reads as one printed
+     sheet; small labels take capitals and spacing instead of a second
+     face. Kai carries quotation and emphasis. */
+  --td-ui-font-family:
+      Charter, 'Bitstream Charter', 'Iowan Old Style', Cambria, Georgia,
+      'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC',
+      STSong, SimSun, serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --td-body-font-family:
+      Charter, 'Bitstream Charter', 'Iowan Old Style', Cambria, Georgia,
+      'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC',
+      STSong, SimSun, serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  --td-heading-font-family:
+      'Times New Roman', Times, 'Liberation Serif', Tinos, 'Songti SC',
+      'Noto Serif SC', 'Noto Serif CJK SC', 'Source Han Serif SC',
+      'Microsoft YaHei', serif;
+  --td-display-font-family: var(--td-heading-font-family);
+  --td-brand-font-family:
+      Didot, 'Bodoni 72', 'Bodoni MT', 'Times New Roman', Times,
+      'Liberation Serif', 'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC',
+      'Microsoft YaHei', serif;
+  --td-meta-font-family: var(--td-ui-font-family);
+  --td-quote-font-family: 'OINK Kai', 'OINK Kai Synth', var(--td-body-font-family);
+}
+
+[data-td-preset='github'] {
+  /* GitHub's own system stack, from github-markdown-css 5.9.0. GitHub leaves
+     Han to the platform's fallback; naming the Hei faces after Arial picks
+     the same faces on purpose -- PingFang or Hiragino Sans GB on Apple,
+     Microsoft YaHei on Windows, Noto Sans CJK on Linux and Android. Primer's
+     newer UI stack starts with the Mona Sans web font; the theme ships no
+     font file, and README bodies on GitHub still use this stack. */
+  --td-ui-font-family:
+      -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica,
+      Arial, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+      'Noto Sans CJK SC', 'Noto Sans SC', sans-serif, 'Apple Color Emoji',
+      'Segoe UI Emoji';
+  --td-body-font-family: var(--td-ui-font-family);
+  --td-heading-font-family: var(--td-ui-font-family);
+  /* GitHub's code stack; Han in a comment gets a Hei rather than the bitmap
+     Song a Windows mono fallback would give. */
+  --td-code-font-family:
+      ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+      'Liberation Mono', 'Noto Sans Mono CJK SC', 'PingFang SC',
+      'Microsoft YaHei', monospace;
+  --td-display-font-family: var(--td-ui-font-family);
+  --td-meta-font-family: var(--td-ui-font-family);
+  --td-brand-font-family: var(--td-ui-font-family);
+  --td-print-font-family: var(--td-body-font-family);
+}
+
+[data-td-typography='system'] {
+  /* Keep the dependency direction Bootstrap base -> OINK semantic role.
+     Bootstrap's reboot and monospace utility also consume this base token. */
+  --bs-font-monospace:
+      SFMono-Regular, 'Cascadia Code', 'Roboto Mono', Menlo, Consolas,
+      'Liberation Mono', 'Sarasa Mono SC', 'Noto Sans Mono CJK SC', monospace;
+  --td-ui-font-family: var(--bs-body-font-family);
+  --td-body-font-family: var(--td-ui-font-family);
+  --td-heading-font-family: var(--td-body-font-family);
+  --td-display-font-family: var(--td-ui-font-family);
+  --td-meta-font-family: var(--td-ui-font-family);
+  --td-brand-font-family: var(--td-display-font-family);
+  --td-print-font-family: var(--td-body-font-family);
+}
+
+body {
+  font-family: var(--td-ui-font-family);
+}
+
+/* Bootstrap sets this selector's family directly. Repeating it after
+   Bootstrap turns that value into a role a site can override at run time. */
+pre,
+code,
+kbd,
+samp {
+  font-family: var(--td-code-font-family);
+}

@@ -1,0 +1,3 @@
+{{- /* Data for the fat footer: data/footer/<lang>.yaml, then data/footer.yaml
+       for single-language sites (recognized by its brand/columns keys). */ -}}
+{{- return partialCached "footer-data-cached.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}

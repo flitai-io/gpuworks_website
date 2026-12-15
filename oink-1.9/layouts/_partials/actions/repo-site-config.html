@@ -1,0 +1,5 @@
+{{- /* Keep the site read points explicit for the generated configuration schema. */ -}}
+{{- $params := dict "repo" .Site.Params.repo "github_repo" .Site.Params.github_repo
+    "github_project_repo" .Site.Params.github_project_repo "github_branch" .Site.Params.github_branch
+    "github_subdir" .Site.Params.github_subdir "path_base_for_github_subdir" .Site.Params.path_base_for_github_subdir -}}
+{{- return (partial "actions/repo-resolve.html" (dict "params" $params "where" "site configuration")) -}}

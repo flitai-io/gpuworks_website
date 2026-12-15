@@ -1,0 +1,44 @@
+{{- /* Resolve the canonical URL of a page across native versions.
+       Non-default versions consolidate to the role's defaultVersion counterpart
+       when an indexable same-origin HTML counterpart exists; if removed or
+       unindexed in defaultVersion, fall back to the newest indexable version
+       between defaultVersion and this version, else self. Never fall back to home. */ -}}
+{{- $page := . -}}
+{{- $site := $page.Site -}}
+{{- $html := partial "content/published-html.html" $page -}}
+{{- $canonical := (or $html $page).Permalink -}}
+{{- $self := true -}}
+{{- $policy := partialCached "seo/page-indexable.html" $page $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang $page.RelPermalink $page.Path -}}
+{{- $roleIdx := partialCached "content/role-index.html" $site $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $roleDesc := index $roleIdx.byName $site.Role.Name -}}
+{{- if and $html $policy.indexable $roleDesc.versioned (ne $site.Version.Name $roleDesc.defaultVersion) -}}
+  {{- $origin := urls.Parse $html.Permalink -}}
+  {{- /* A prerelease can try the default, then stops. Older releases may try the intervening editions. */ -}}
+  {{- $seenDefault := false -}}
+  {{- $seenCurrent := false -}}
+  {{- range $version := $roleDesc.versions -}}
+    {{- if eq $version $site.Version.Name }}{{ $seenCurrent = true }}{{ end -}}
+    {{- if eq $version $roleDesc.defaultVersion -}}
+      {{- $seenDefault = true -}}
+    {{- else if not $seenDefault -}}
+      {{- continue -}}
+    {{- else if $seenCurrent -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $peerSite := index $roleDesc.siteMap (printf "%s|%s" $version $site.Language.Lang) -}}
+    {{- if not $peerSite }}{{ continue }}{{ end -}}
+    {{- $peer := $peerSite.GetPage $page.Path -}}
+    {{- if not (and $peer (eq $peer.Site.Home $peerSite.Home) (eq $peer.Path $page.Path)) }}{{ continue }}{{ end -}}
+    {{- $peerHTML := partial "content/published-html.html" $peer -}}
+    {{- if not $peerHTML }}{{ continue }}{{ end -}}
+    {{- $url := urls.Parse $peerHTML.Permalink -}}
+    {{- if or (ne $url.Scheme $origin.Scheme) (ne (lower $url.Host) (lower $origin.Host)) }}{{ continue }}{{ end -}}
+    {{- $peerPolicy := partialCached "seo/page-indexable.html" $peer $peerSite.BaseURL $version $peerSite.Role.Name $peerSite.Language.Lang $peer.RelPermalink $peer.Path -}}
+    {{- if $peerPolicy.indexable -}}
+      {{- $canonical = $peerHTML.Permalink -}}
+      {{- $self = eq $canonical $html.Permalink -}}
+      {{- break -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "url" $canonical "self" $self) -}}

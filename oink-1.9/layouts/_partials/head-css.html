@@ -1,0 +1,31 @@
+{{- /* Page.Store is shared by a page's outputs. A standalone Print layout may
+       call this partial without going through the theme's base template. */ -}}
+{{- $page := . -}}
+{{- $format := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- if .OutputFormats.Get "print" -}}
+  {{- $format = string (.Render "_td-css-format") -}}
+{{- end -}}
+{{- $layout := lower $page.Layout -}}
+{{- $surface := $page.Store.Get (printf "tdStyleLayout/%s" $format) -}}
+{{- $landing := or (eq $surface "landing") (and (not $surface) (or (eq $layout "landing") (and $page.IsHome (ne $page.Type "expo")))) -}}
+{{- $expo := false -}}
+{{- if and (eq $format "html") (not $landing) -}}
+  {{- if eq ($surface | default $page.Type) "expo" -}}
+    {{- $expo = true -}}
+  {{- else if or (eq $surface "blog") (and (not $surface) $page.IsSection (eq $page.Type "blog") (not $layout)) -}}
+    {{- $presentation := partial "shell/blog-index-presentation.html" $page -}}
+    {{- $expo = $presentation.gallery -}}
+  {{- end -}}
+{{- end -}}
+{{- $site := $page.Site -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name -}}
+{{- $sharedHead := (try (templates.Current.Key)).Value -}}
+{{- $bundles := slice -}}
+{{- if or $expo $sharedHead }}{{ $bundles = $bundles | append "expo" }}{{ end -}}
+{{- if or $landing $sharedHead }}{{ $bundles = $bundles | append "landing-page" }}{{ end -}}
+{{- if $preset.hasExperimental }}{{ $bundles = $bundles | append "experimental-presets" }}{{ end -}}
+{{- /* An overridden targets partial may pair any HTML content type. The
+       stylesheet stays inside a template until the reader or its pane opens. */ -}}
+{{- if and (eq $format "html") (partialCached "compare/enabled.html" $page $site.BaseURL $site.Language.Lang $site.Version.Name $site.Role.Name) }}{{ $bundles = $bundles | append "compare" }}{{ end -}}
+{{- partialCached "css/head-links.html" (dict "site" $site "bundles" $bundles "format" $format "preset" $preset.preset "presetMenu" $preset.menu)
+    $site.BaseURL $site.Language.Lang $site.Language.Direction $site.Version.Name $site.Role.Name $bundles $format $preset.preset $preset.menu -}}

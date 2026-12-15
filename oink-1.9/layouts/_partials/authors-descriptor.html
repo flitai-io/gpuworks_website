@@ -1,0 +1,9 @@
+{{- $url := "" -}}
+{{- with partial "content/published-html.html" . }}{{ $url = .RelPermalink }}{{ end -}}
+{{- return (dict
+  "name" .LinkTitle
+  "url" $url
+  "description" (.Description | plainify)
+  "avatar" (partialCached "featured-image-resolve.html" . .Site.BaseURL .Language.Lang (or .RelPermalink .Path))
+  "page" .
+) -}}

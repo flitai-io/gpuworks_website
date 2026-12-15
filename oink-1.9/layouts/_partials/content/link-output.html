@@ -1,0 +1,14 @@
+{{- /* A published route such as /docs/install/index.md names an output of
+       its page, and only the whole address counts. A leaf bundle's own
+       index.md is also its source file and stays a source reference.
+       `root` is the URL path under which the page's site is published.
+       Returns the Page or one of its outputs. */ -}}
+{{- $target := .target -}}
+{{- if ne $target.BundleType "leaf" -}}
+  {{- range $target.OutputFormats -}}
+    {{- $address := strings.TrimPrefix $.root .RelPermalink -}}
+    {{- if strings.Contains $address "%" }}{{ $address = (urls.Parse $address).Path }}{{ end -}}
+    {{- if eq $address $.path }}{{ return . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $target -}}

@@ -1,0 +1,6 @@
+{{- $site := partialCached "actions/repo-site-config.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- if not (or (isset .Params "repo") (isset .Params "github_repo") (isset .Params "github_project_repo")
+      (isset .Params "github_branch") (isset .Params "github_subdir") (isset .Params "path_base_for_github_subdir")) -}}
+  {{- return $site -}}
+{{- end -}}
+{{- return (partial "actions/repo-resolve.html" (dict "base" $site "params" .Params "where" .Path)) -}}

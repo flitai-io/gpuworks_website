@@ -1,0 +1,55 @@
+{{- if reflect.IsMap . -}}
+{{- $shell := .shell -}}
+{{- $keyboardNav := .keyboardNav -}}
+{{- $compareEnabled := .compareEnabled -}}
+<script>
+  (function () {
+    {{- if $compareEnabled }}
+    if (window.OinkComparePane) return;
+    {{- end }}
+    var html = document.documentElement;
+    {{ if $shell -}}
+    html.setAttribute('data-td-shell-no-anim', '');
+    {{- end }}
+    try {
+      {{ if $shell -}}
+      if (localStorage.getItem('td-shell-sidebar-collapsed') === '1'
+          && window.matchMedia('(min-width: 768px)').matches) {
+        html.setAttribute('data-td-shell-sidebar', 'collapsed');
+      }
+      var width = parseInt(localStorage.getItem('td-shell-sidebar-w'), 10);
+      if (width > 0) html.style.setProperty('--td-shell-sidebar-w', width + 'px');
+      if (localStorage.getItem('td-shell-toc-collapsed') === '1'
+          && window.matchMedia('(min-width: 1200px)').matches) {
+        html.setAttribute('data-td-shell-toc', 'collapsed');
+      }
+      var blogIndex = localStorage.getItem('td-blog-index');
+      if (blogIndex === 'cards' || blogIndex === 'list' || blogIndex === 'table' || blogIndex === 'gallery') {
+        html.setAttribute('data-td-blog-index', blogIndex);
+      }
+      {{- end }}
+      {{ if $keyboardNav -}}
+      if (sessionStorage.getItem('td-kbd-zen') === '1') {
+        html.setAttribute('data-td-kbd-zen', '');
+      }
+      {{- if $shell }}
+      var articleWidth = localStorage.getItem('td-shell-article-w');
+      var articlePixels = /^\d+$/.test(articleWidth || '') ? parseInt(articleWidth, 10) : 0;
+      if (articleWidth === 'none' || articlePixels >= 600) {
+        html.setAttribute('data-td-shell-article-w', '');
+        html.style.setProperty('--td-shell-article-w', articleWidth === 'none' ? 'none' : articlePixels + 'px');
+      }
+      {{- end }}
+      {{- end }}
+    } catch (_) {}
+  })();
+</script>
+{{- else -}}
+{{- $shell := partial "shell/chrome-enabled.html" . -}}
+{{- $keyboardNav := partial "shell/keyboard-enabled.html" . -}}
+{{- $compareEnabled := partialCached "compare/enabled.html" . .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- $readingSurface := or $shell (and .IsHome $keyboardNav) -}}
+{{- if $readingSurface -}}
+{{- partialCached "shell/prepaint.html" (dict "shell" $shell "keyboardNav" $keyboardNav "compareEnabled" $compareEnabled) $shell $keyboardNav $compareEnabled -}}
+{{- end -}}
+{{- end -}}

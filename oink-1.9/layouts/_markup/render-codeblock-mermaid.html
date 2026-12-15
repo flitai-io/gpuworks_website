@@ -1,0 +1,31 @@
+{{- /* ```mermaid — diagram source as a data fence.
+
+     The source is kept as JSON beside an empty stage instead of being handed
+     to Mermaid as the text of a `<pre>` it consumes in place. Keeping it
+     readable afterwards is what lets the runtime (a) render late, because a
+     diagram measured inside a `display: none` tab panel collapses to its
+     padding and Mermaid never recomputes it, (b) re-render on a colour-scheme
+     change instead of reloading the page, and (c) provide exact source for
+     viewing and copying. A readable pre also survives disabled JavaScript and
+     printing before deferred rendering.
+
+     Non-interactive outputs keep the source block: an RSS reader, a Markdown
+     consumer or a Print bundle would otherwise receive an empty stage. Print
+     never rendered these diagrams -- it carried a `<pre class="mermaid">` that
+     no runtime ever reached, at `font-size: 0` -- so it joins `echarts` and
+     `infographic` on the static branch and shows the source instead. */ -}}
+{{- $page := .Page -}}
+{{- $policy := partial "content/attributes.html" (dict "attributes" .Attributes "position" .Position "kind" "mermaid") -}}
+{{- $format := partial "content/markup-format.html" $page -}}
+{{- $source := strings.TrimSpace .Inner -}}
+{{- if not $source }}{{ warnf "mermaid: the fence requires diagram source at %s; rendering nothing" .Position }}{{ end -}}
+{{- if or (not $source) (in (slice "markdown" "rss" "print") $format) -}}
+{{- with $source }}<pre class="td-mermaid-source"><code class="language-mermaid">{{ . }}</code></pre>{{ end -}}
+{{- else -}}
+{{- $page.Store.Set "hasMermaid" true -}}
+<figure class="td-diagram td-diagram--mermaid{{ with $policy.class }} {{ . }}{{ end }}" data-td-diagram{{ partial "content/attrs.html" $policy.generic }}>
+  <div class="td-diagram__stage" data-td-diagram-stage></div>
+  <pre class="td-mermaid-source" tabindex="0"><code class="language-mermaid">{{ $source }}</code></pre>
+  <script type="application/json" data-td-diagram-source>{{ $source | jsonify | safeJS }}</script>
+</figure>
+{{- end -}}

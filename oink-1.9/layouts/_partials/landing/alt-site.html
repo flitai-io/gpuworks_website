@@ -1,0 +1,6 @@
+{{- /* The optional "other site" chrome entry: a label and an absolute URL.
+
+     Any malformed part warns and turns the entry off rather than stopping the
+     build. A chrome affordance that cannot be rendered safely is better absent
+     than fatal, and `--panicOnWarning` still fails CI. */ -}}
+{{- return partialCached "landing/alt-site-cached.html" .Site.Home .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}

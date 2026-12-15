@@ -1,0 +1,23 @@
+{{- /* Shared root attributes. theme_init controls the pre-paint marker. */ -}}
+{{- $page := .page -}}
+{{- $themeInit := ne .theme_init false -}}
+{{- $darkMode := partialCached "dark-mode-config.html" "dark-mode-global" $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- $preset := partialCached "preset-config.html" "preset-global" $page.Site.BaseURL $page.Site.Language.Lang $page.Site.Version.Name $page.Site.Role.Name -}}
+{{- /* data-td-preset is the live preset (the head script may replace it with a
+     reader's stored choice); data-td-site-preset keeps the site default so the
+     Appearance menu can mark it and restore it. */ -}}
+{{- $attrs := printf ` dir="%s" lang="%s" data-td-typography="%s" data-td-preset="%s" data-td-site-preset="%s"`
+    ($page.Site.Language.Direction | default "ltr")
+    (partial "language-tag.html" $page)
+    (partial "typography-preset.html" $page.Site)
+    $preset.preset $preset.preset -}}
+{{- /* Identify native counterparts across custom slugs. Rank 0 is the role's
+       default edition. The HTML URL distinguishes the page from Print and pagination. */ -}}
+{{- with (partialCached "content/version-identity.html" $page $page.Language.Lang $page.Site.Version.Name $page.Site.Role.Name).pagePrefix -}}
+  {{- $key := print . $page.Path -}}
+  {{- $html := "" -}}
+  {{- with $page.OutputFormats.Get "html" }}{{ $html = .RelPermalink }}{{ end -}}
+  {{- $attrs = printf `%s data-td-version-page="%s" data-td-version-html="%s"` $attrs (htmlEscape $key) (htmlEscape $html) -}}
+{{- end -}}
+{{- if and $themeInit $darkMode.enable }}{{ $attrs = printf "%s data-td-theme-init" $attrs }}{{ end -}}
+{{- return ($attrs | safeHTMLAttr) -}}

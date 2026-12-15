@@ -1,0 +1,44 @@
+{{- /* Resolve a physical filename to a repository-relative source path.
+     Keep path handling independent of Page so Windows and mounted sources
+     use the same containment and mapping checks on every build host. */ -}}
+{{- $filename := path.Clean (replace .filename `\` "/") -}}
+{{- $workingDir := strings.TrimSuffix "/" (path.Clean (replace .workingDir `\` "/")) -}}
+{{- $workingPrefix := printf "%s/" $workingDir -}}
+{{- $sourcePath := $filename -}}
+{{- $mapped := strings.HasPrefix $filename $workingPrefix -}}
+{{- if $mapped }}{{ $sourcePath = strings.TrimPrefix $workingPrefix $filename }}{{ end -}}
+{{- $pathBase := .pathBase -}}
+{{- $pathRename := "" -}}
+{{- if reflect.IsMap $pathBase -}}
+  {{- $pathRename = $pathBase.to | default "" -}}
+  {{- $pathBase = $pathBase.from -}}
+{{- end -}}
+{{- with $pathBase -}}
+  {{- $matched := try (findRE . $sourcePath) -}}
+  {{- if $matched.Err -}}
+    {{- $sourcePath = "" -}}{{- $mapped = false -}}
+  {{- else if $matched.Value -}}
+    {{- $replaced := try (replaceRE . $pathRename $sourcePath) -}}
+    {{- if $replaced.Err -}}
+      {{- $sourcePath = "" -}}{{- $mapped = false -}}
+    {{- else -}}
+      {{- $sourcePath = $replaced.Value -}}
+      {{- $mapped = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if findRE `[\x00-\x1f\x7f]` $sourcePath -}}
+  {{- warnf "repository source path contains a control character; omitting path-based actions" -}}
+  {{- $mapped = false -}}
+{{- end -}}
+{{- $sourcePath = replace $sourcePath `\` "/" -}}
+{{- if .legacy }}{{ $sourcePath = strings.TrimSpace $sourcePath }}{{ end -}}
+{{- if $sourcePath }}{{ $sourcePath = path.Clean $sourcePath }}{{ end -}}
+{{- /* Matching a mapping is insufficient: its result must no longer name a
+     builder path or escape the repository-relative source directory. */ -}}
+{{- $absolutePath := or (strings.HasPrefix $sourcePath "/") (gt (len (findRE `^[A-Za-z]:` $sourcePath)) 0) -}}
+{{- $parentPath := or (eq $sourcePath "..") (strings.HasPrefix $sourcePath "../") -}}
+{{- if or (not $mapped) (not $sourcePath) (eq $sourcePath ".") $absolutePath $parentPath -}}
+  {{- $sourcePath = "" -}}
+{{- end -}}
+{{- return $sourcePath -}}

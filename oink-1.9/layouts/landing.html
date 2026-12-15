@@ -1,0 +1,13 @@
+{{ define "td-style-layout" -}}
+{{- .Store.Set "tdStyleLayout/html" "landing" -}}
+{{- .Store.Delete "tdHeroPreload/html" -}}
+{{- .Store.Set "tdLandingContent/html" (partial "landing/page-content.html" (dict "page" . "source" "landing/data.html" "preload" true)) -}}
+{{- end }}
+{{ define "main" -}}
+{{- with .Store.Get "tdLandingContent/html" -}}
+  {{- . -}}
+  {{- $.Store.Delete "tdLandingContent/html" -}}
+{{- else -}}
+  {{- partial "landing/page-content.html" (dict "page" . "source" "landing/data.html") -}}
+{{- end -}}
+{{- end }}

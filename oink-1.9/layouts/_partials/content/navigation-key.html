@@ -1,0 +1,4 @@
+{{- /* A navigation key is relative to this role, edition and language. */ -}}
+{{- if .IsHome }}{{ return "/" }}{{ end -}}
+{{- $root := partialCached "content/site-root.html" .Site .Site.BaseURL .Site.Language.Lang .Site.Version.Name .Site.Role.Name -}}
+{{- return (print "/" (strings.TrimPrefix (print $root "/") .RelPermalink | strings.TrimPrefix "/")) -}}

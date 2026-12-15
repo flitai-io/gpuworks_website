@@ -1,0 +1,30 @@
+{{- $page := .page -}}
+{{- $data := .data -}}
+{{- $id := .id -}}
+{{- $scope := printf "landing-%s" $id -}}
+{{- $description := $data.desc | default $data.text -}}
+<section id="{{ $id }}" class="td-landing-section td-landing-cta-section{{ with $data.class }} {{ . }}{{ end }}" aria-label="{{ $data.title | default $page.Site.Title | markdownify | plainify }}">
+  <div class="td-site-container">
+    <div class="td-landing-final-cta">
+      <p>
+        {{- with $data.title }}<strong>{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cta-field-1" $scope) "value" .) }}</strong>{{ end }}
+        {{- with $description }}<span>{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cta-field-2" $scope) "value" .) }}</span>{{ end }}
+      </p>
+      <div class="td-landing-final-cta__actions">
+        {{- with $data.actions }}
+          {{- range $scopeIndex1, $scopeItem1 := . }}{{- $scope := printf "%s-item-%v" $scope $scopeIndex1 -}}
+            {{- $url := partial "landing/url.html" (dict "details" true "page" $page "value" (.url | default .href)) -}}
+            {{- if (and $url $url.href) }}<a class="td-landing-button td-landing-button--{{ .style | default "ghost" }}" href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if .external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ else }}<span class="td-landing-button td-landing-button--{{ .style | default "ghost" }}">{{ end -}}
+            {{ with .icon }}<i class="{{ . }}" aria-hidden="true"></i>{{ end }}{{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cta-field-3" $scope) "value" .label) }}
+            {{- if (and $url $url.href) }}</a>{{ else }}</span>{{ end -}}
+          {{- end }}
+        {{- else }}
+          {{- $url := partial "landing/url.html" (dict "details" true "page" $page "value" ($data.url | default $data.href)) -}}
+          {{- if (and $url $url.href) }}<a class="td-landing-button td-landing-button--{{ $data.style | default "primary" }}" href="{{ $url.href }}"{{ with $url.linkAttr }}{{ . }}{{ end }}{{ if $data.external }} target="_blank" rel="noopener noreferrer"{{ end }}>{{ else }}<span class="td-landing-button td-landing-button--{{ $data.style | default "primary" }}">{{ end -}}
+          {{ partial "landing/markdown.html" (dict "page" $page "scope" (printf "%s-cta-field-4" $scope) "value" $data.label) }} <i class="{{ $data.icon | default "fa-solid fa-arrow-right" }}" aria-hidden="true"></i>
+          {{- if (and $url $url.href) }}</a>{{ else }}</span>{{ end -}}
+        {{- end }}
+      </div>
+    </div>
+  </div>
+</section>

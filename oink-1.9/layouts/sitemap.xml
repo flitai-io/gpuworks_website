@@ -1,0 +1,46 @@
+{{ printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  {{- $inventory := partialCached "seo/sitemap-pages.html" .Site .Site.BaseURL .Site.Version.Name .Site.Role.Name .Site.Language.Lang -}}
+  {{- /* An edition’s XML alternates only refer to its language peers. Keep
+         each peer inventory for this render, including empty inventories. */ -}}
+  {{- $inventories := newScratch -}}
+  {{- $inventories.Set .Site.Language.Lang $inventory -}}
+  {{- range $inventory.pages }}
+    {{- $entry := index $inventory.entries .Path }}
+    {{- if not $entry }}{{ continue }}{{ end }}
+    {{- $seo := $entry.seo }}
+    <url>
+      <loc>{{ $entry.url }}</loc>
+      {{- if not .Lastmod.IsZero }}
+      <lastmod>{{ .Lastmod.Format "2006-01-02T15:04:05-07:00" | safeHTML }}</lastmod>
+      {{- end }}
+      {{- with .Sitemap.ChangeFreq }}
+      <changefreq>{{ . }}</changefreq>
+      {{- end }}
+      {{- if ge .Sitemap.Priority 0.0 }}
+      <priority>{{ .Sitemap.Priority }}</priority>
+      {{- end }}
+      {{- $alts := slice }}
+      {{- range $seo.alternates }}
+        {{- $other := $inventories.Get .lang }}
+        {{- if not $other }}
+          {{- $site := .page.Site }}
+          {{- $other = partialCached "seo/sitemap-pages.html" $site $site.BaseURL $site.Version.Name $site.Role.Name $site.Language.Lang }}
+          {{- $inventories.Set .lang $other }}
+        {{- end }}
+        {{- if index $other.entries .page.Path }}{{ $alts = $alts | append . }}{{ end }}
+      {{- end }}
+      {{- if gt (len $alts) 1 }}
+        {{- range $alts }}
+      <xhtml:link rel="alternate" hreflang="{{ .code }}" href="{{ .permalink }}"/>
+        {{- end }}
+        {{- $xDefault := "" }}
+        {{- range $alts }}
+          {{- if eq .lang $seo.defaultLanguage }}{{ $xDefault = .permalink }}{{ break }}{{ end }}
+        {{- end }}
+        {{- if not $xDefault }}{{ $xDefault = (index $alts 0).permalink }}{{ end }}
+      <xhtml:link rel="alternate" hreflang="x-default" href="{{ $xDefault }}"/>
+      {{- end }}
+    </url>
+  {{- end }}
+</urlset>

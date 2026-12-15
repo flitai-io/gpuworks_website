@@ -1,0 +1,296 @@
+{{- /* Find the published page, output or alias after the source-page lookup.
+       A content path returns a Page in the caller's output format. A
+       published address returns the output or alias at that address. */ -}}
+{{- $site := .site -}}
+{{- $path := .path -}}
+{{- $named := .named -}}
+{{- $unpublished := false -}}
+{{- $state := "page" -}}
+{{- $lang := $site.Language.Lang -}}
+{{- $version := $site.Version.Name -}}
+{{- $index := partialCached "content/site-index.html" $site $site.BaseURL $lang $version $site.Role.Name -}}
+{{- /* Hugo menu URLs and rendered shortcodes can already carry baseURL's
+       path. Strip it once, after trying the literal logical path. */ -}}
+{{- $deployed := and $index.basePath (or (eq $path $index.basePath) (hasPrefix $path (print $index.basePath "/"))) -}}
+{{- if $deployed -}}
+  {{- $deployedPath := $path -}}
+  {{- $path = strings.TrimPrefix $index.basePath $path | default "/" -}}
+  {{- /* As in site-link.html, a version, language or role after baseURL's path
+         names that dimension unless this page is published right there. */ -}}
+  {{- $dimensional := partial "content/dimension-path.html" (dict "site" $site "path" $path) -}}
+  {{- with $site.GetPage $path -}}
+    {{- if and .RelPermalink (partial "content/renders-page.html" .) -}}
+      {{- $found := . -}}
+      {{- if $named }}{{ $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $index.root) }}{{ end -}}
+      {{- if or (not $dimensional) (partial "content/at-address.html" (dict "site" $site "href" $found.RelPermalink "path" $deployedPath)) -}}
+        {{- return (dict "target" $found "state" "page") -}}
+      {{- end -}}
+    {{- else -}}
+      {{- $unpublished = true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $origPath := $path -}}
+{{- $explicitVersion := false -}}
+{{- $explicitLanguage := false -}}
+{{- $explicitRole := false -}}
+{{- $roleIdx := $index.roles -}}
+{{- $own := false -}}
+{{- if hasPrefix $path "/" -}}
+  {{- /* A route actually published by this site at the exact deployed address
+         wins before a coinciding version, language or role prefix is stripped.
+         Comparing host and full deployed path keeps an archived site's nested
+         route (/v4.2/v4.1/both/) from stealing an explicit /v4.1/both/ link. */ -}}
+  {{- $firstSeg := index (split (strings.TrimPrefix "/" $path) "/") 0 -}}
+  {{- if index $index.dimensions $firstSeg -}}
+    {{- $siteDimPrefix := strings.TrimPrefix $index.basePath $index.root -}}
+    {{- if or (eq $siteDimPrefix "") (eq $path $siteDimPrefix) (hasPrefix $path (print $siteDimPrefix "/")) -}}
+      {{- $localRoute := strings.TrimPrefix $siteDimPrefix $path | default "/" -}}
+      {{- $own = partialCached "content/site-routes.html" $site $lang $version $site.Role.Name -}}
+      {{- with partial "content/site-route.html" (dict "site" $site "routes" $own "path" $localRoute "named" $named) -}}
+        {{- $litURL := urls.Parse .Permalink -}}
+        {{- $siteURL := urls.Parse $site.BaseURL -}}
+        {{- $expectedPath := strings.TrimSuffix "/" (print $index.basePath $path) | default "/" -}}
+        {{- $actualPath := strings.TrimSuffix "/" $litURL.Path | default "/" -}}
+        {{- if and (eq (lower $litURL.Host) (lower $siteURL.Host)) (eq $actualPath $expectedPath) -}}
+          {{- return (dict "target" . "state" "page" "marker" "" "leakedRole" "" "crossHost" false "path" $localRoute "file" true "deployed" $deployed) -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- /* A published URL or redundant self-role link may include this role before its version and language. */ -}}
+  {{- $selfPrefix := $index.rolePrefix -}}
+  {{- if and (not $selfPrefix) (gt (len $roleIdx.order) 1) }}{{ $selfPrefix = print "/" $site.Role.Name }}{{ end -}}
+  {{- with $selfPrefix -}}
+    {{- if or (eq $path .) (hasPrefix $path (print . "/")) -}}
+      {{- $explicitRole = true -}}
+      {{- $path = strings.TrimPrefix . $path | default "/" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range first 2 (split (strings.TrimPrefix "/" $path) "/") -}}
+    {{- if and $index.versionPrefix (not $explicitVersion) (in $roleIdx.versionNames .) -}}
+      {{- $explicitVersion = true -}}
+      {{- $version = . -}}
+    {{- else if and (not $explicitLanguage) (index $index.languages .) -}}
+      {{- $explicitLanguage = true -}}
+      {{- $lang = . -}}
+    {{- else -}}
+      {{- break -}}
+    {{- end -}}
+    {{- $path = strings.TrimPrefix (printf "/%s" .) $path | default "/" -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A route is a published address in logical form. For a relative
+       destination it is the address the reader's browser would request. */ -}}
+{{- $absolute := hasPrefix $path "/" -}}
+{{- $route := $path -}}
+{{- if not $absolute -}}
+  {{- $route = "" -}}
+  {{- with .page.RelPermalink -}}
+    {{- $base := strings.TrimPrefix $index.root . -}}
+    {{- if strings.Contains $base "%" }}{{ $base = (urls.Parse $base).Path }}{{ end -}}
+    {{- if not (hasSuffix $base "/") }}{{ $base = path.Dir $base }}{{ end -}}
+    {{- $route = path.Join "/" $base $path -}}
+    {{- if and (hasSuffix $path "/") (ne $route "/") }}{{ $route = print $route "/" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $target := false -}}
+{{- $targetSite := $site -}}
+{{- if or $explicitVersion $explicitLanguage -}}
+  {{- with index $index.sites (printf "%s|%s" $version $lang) -}}
+    {{- $targetSite = . -}}
+    {{- with .GetPage $path -}}
+      {{- if and .RelPermalink (or (not .Params.build) (partial "content/renders-page.html" .)) -}}
+        {{- $found := . -}}
+        {{- if $named -}}
+          {{- $root := partialCached "content/site-root.html" $targetSite $targetSite.BaseURL $lang $version $site.Role.Name -}}
+          {{- $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
+        {{- end -}}
+        {{- $target = $found -}}
+      {{- else -}}
+        {{- $unpublished = true -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if not $target -}}
+      {{- with partial "content/site-route.html" (dict "site" . "path" $path "named" $named) }}{{ $target = . }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $state = cond (ne $version $site.Version.Name) "version" "language" -}}
+  {{- if $target -}}
+    {{- return (dict "target" $target "state" $state "marker" (cond (eq $state "version") "version" "")
+        "path" $path "crossHost" (ne $targetSite.BaseURL $site.BaseURL)) -}}
+  {{- end -}}
+{{- else if $route -}}
+  {{- /* The same address in this site: a relative URL that reaches a page,
+         or an alias. Neither is replaced by the page it leads to. */ -}}
+  {{- if not $own }}{{ $own = partialCached "content/site-routes.html" $site $lang $version $site.Role.Name }}{{ end -}}
+  {{- if and $explicitRole (not $index.rolePrefix) -}}
+    {{- with $site.GetPage $path -}}
+      {{- if and .RelPermalink (or (not .Params.build) (partial "content/renders-page.html" .)) -}}
+        {{- $found := . -}}
+        {{- if $named }}{{ $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $index.root) }}{{ end -}}
+        {{- $target = $found -}}
+      {{- else -}}
+        {{- $unpublished = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $target -}}
+    {{- $key := strings.TrimSuffix "/" $route | default "/" -}}
+    {{- /* Only an unqualified address in the index's own site selects the
+           global sitemap index. An explicit peer selects its site map. */ -}}
+    {{- $published := or (index $own.pages $key) (index $own.sitemapIndex $key) -}}
+    {{- with index $own.outputs $key -}}
+      {{- if or $named .Format.Path (ne (lower .Format.Name) "markdown") }}{{ $published = or $published . }}{{ end -}}
+    {{- end -}}
+    {{- if $published -}}
+      {{- $target = $published -}}
+      {{- if and (not $absolute) (not $own.known) -}}
+        {{- /* Without a published home, compare the actual output addresses
+               and keep the working relative reference for the reading page. */ -}}
+        {{- $target = dict "RelPermalink" (replace (urls.PathEscape $path) "%2F" "/") -}}
+      {{- end -}}
+    {{- else if index $own.aliases $key -}}
+      {{- $escaped := partial "content/escape-path.html" $route -}}
+      {{- $target = dict "RelPermalink" (print $own.hrefRoot $escaped) "Permalink" (print $own.origin $escaped) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $latest := false -}}
+{{- if and (not $explicitVersion) (ne $version $index.default) -}}
+  {{- $latest = index $index.sites (printf "%s|%s" $index.default $lang) -}}
+{{- end -}}
+{{- if and (not $target) $latest (not .dotDirectory) -}}
+  {{- $found := false -}}
+  {{- if $absolute -}}
+    {{- $found = $latest.GetPage $path -}}
+  {{- else -}}
+    {{- /* Match Hugo's source-relative GetPage even if the source does not
+           exist in the default edition. A leaf bundle uses its containing
+           section for siblings, its file directory for ../file.md. */ -}}
+    {{- $dir := $.page.Path -}}
+    {{- if and $.page.IsPage (not (and (eq $.page.BundleType "leaf") (hasPrefix $path "../") (path.Ext $path))) }}{{ $dir = path.Dir $dir }}{{ end -}}
+    {{- $found = $latest.GetPage (path.Join $dir $path) -}}
+    {{- /* After the logical lookup, Hugo also tries a relative filename
+           from the source file's directory. These differ for leaf bundles. */ -}}
+    {{- if and (not $found) (eq $.page.BundleType "leaf") (ne $dir $.page.Path) (path.Ext $path) -}}
+      {{- $found = $latest.GetPage (path.Join $.page.Path $path) -}}
+    {{- end -}}
+    {{- if and (not $found) (not (hasPrefix $path ".")) }}{{ $found = $latest.GetPage (print "/" $path) }}{{ end -}}
+  {{- end -}}
+  {{- with $found -}}
+    {{- if partial "content/version-shared.html" . -}}
+      {{- if and .RelPermalink (or (not .Params.build) (partial "content/renders-page.html" .)) -}}
+        {{- if $named -}}
+          {{- $root := partialCached "content/site-root.html" $latest $latest.BaseURL $lang $index.default $site.Role.Name -}}
+          {{- $found = partial "content/link-output.html" (dict "target" . "path" $path "root" $root) -}}
+        {{- end -}}
+        {{- $target = $found -}}
+        {{- $targetSite = $latest -}}
+        {{- $state = "latest" -}}
+      {{- else -}}
+        {{- $unpublished = true -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- /* Outputs published under their own path come after the pages of the
+       default version, which the hot fallback above must not pay for. */ -}}
+{{- if and (not $target) $route (not $explicitVersion) (not $explicitLanguage) -}}
+  {{- with partial "content/site-route.html" (dict "site" $site "routes" $own "path" $route "named" $named) }}{{ $target = . }}{{ end -}}
+{{- end -}}
+{{- if and (not $target) $route $latest -}}
+  {{- with partial "content/site-route.html" (dict "site" $latest "path" $route "named" $named "onlyShared" true) }}{{ $target = . }}{{ end -}}
+  {{- if $target -}}
+    {{- $targetSite = $latest -}}
+    {{- $state = "latest" -}}
+  {{- end -}}
+{{- end -}}
+{{- /* A translation can link to a page that exists only at the site's
+       unprefixed address. Consult the published route in the same edition
+       and space only after the reader's own language has missed. */ -}}
+{{- if and (not $target) $absolute (not $explicitLanguage) (not $explicitVersion) (not $explicitRole)
+      (not hugo.IsMultihost) (not $site.Language.IsDefault) (not ($site.GetPage $path)) -}}
+  {{- with index $index.sites (printf "%s|%s" $version $roleIdx.defaultLangSite.Language.Lang) -}}
+    {{- $root := partialCached "content/site-root.html" . .BaseURL .Language.Lang .Version.Name .Role.Name -}}
+    {{- if eq $root $index.basePath -}}
+      {{- with partial "content/site-route.html" (dict "site" . "path" $path "named" $named) -}}
+        {{- if eq (strings.TrimSuffix "/" (urls.Parse .Permalink).Path) (strings.TrimSuffix "/" (print $root $path)) -}}
+          {{- $target = . -}}
+          {{- $state = "language" -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $leakedRole := "" -}}
+{{- /* Hugo also renders shells for empty edition/language combinations.
+       An explicit link back into their own role can use its populated sites. */ -}}
+{{- if and (not $target) $absolute (gt (len $roleIdx.order) 1)
+      (or (not $explicitRole) (not (index $index.sites (printf "%s|%s" $site.Version.Name $site.Language.Lang)))) -}}
+  {{- $seg := index (split (strings.TrimPrefix "/" $origPath) "/") 0 -}}
+  {{- $desc := index $roleIdx.byName $seg -}}
+  {{- $peerPath := $origPath -}}
+  {{- if $desc -}}
+    {{- $explicitRole = true -}}
+    {{- $peerPath = strings.TrimPrefix (print "/" $seg) $peerPath | default "/" -}}
+  {{- else if not $site.Role.IsDefault -}}
+    {{- $desc = index $roleIdx.byName $roleIdx.defaultRole -}}
+  {{- end -}}
+  {{- if and $desc (not $desc.empty) -}}
+    {{- $ver := "" -}}
+    {{- $language := "" -}}
+    {{- range first 2 (split (strings.TrimPrefix "/" $peerPath) "/") -}}
+      {{- if and (not $ver) (in $roleIdx.versionNames .) -}}
+        {{- $ver = . -}}
+      {{- else if and (not $language) (in $roleIdx.languageNames .) -}}
+        {{- $language = . -}}
+      {{- else -}}
+        {{- break -}}
+      {{- end -}}
+      {{- $peerPath = strings.TrimPrefix (print "/" .) $peerPath | default "/" -}}
+    {{- end -}}
+    {{- $roleHasCallerVersion := in $desc.versions $site.Version.Name -}}
+    {{- $candidates := partial "content/role-candidates.html" (dict "role" $desc "site" $site "lang" $language "version" $ver) -}}
+    {{- /* A named version makes the link an exact address. As in this role,
+           its unnamed language is the reader's whenever the peer role has an
+           edition in it; only a role without the reader's language falls back
+           to its own, never one page's missing translation. A link without a
+           version keeps the switcher's language and edition order. */ -}}
+    {{- if and $ver (not $language) -}}
+      {{- with where $candidates "Language.Lang" $site.Language.Lang }}{{ $candidates = . }}{{ end -}}
+    {{- end -}}
+    {{- range $candidates -}}
+      {{- $candidate := . -}}
+      {{- $crossVersionFallback := and (not $explicitRole) (not $ver) $roleHasCallerVersion (ne $candidate.Version.Name $site.Version.Name) -}}
+      {{- if and $crossVersionFallback (ne $candidate.Version.Name $desc.defaultVersion) -}}
+        {{- continue -}}
+      {{- end -}}
+      {{- with .GetPage $peerPath -}}
+        {{- if and .RelPermalink (partial "content/renders-page.html" .) (or (not $crossVersionFallback) (partial "content/version-shared.html" .)) -}}
+          {{- $target = . -}}
+          {{- if $named -}}
+            {{- $root := partialCached "content/site-root.html" $candidate $candidate.BaseURL $candidate.Language.Lang $candidate.Version.Name $candidate.Role.Name -}}
+            {{- $target = partial "content/link-output.html" (dict "target" . "path" $peerPath "root" $root) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if not $target }}{{ $target = partial "content/site-route.html" (dict "site" . "path" $peerPath "named" $named "onlyShared" $crossVersionFallback) }}{{ end -}}
+      {{- if $target -}}
+        {{- $targetSite = . -}}
+        {{- if ne .Role.Name $site.Role.Name -}}
+          {{- $state = "role" -}}
+          {{- if and (index $roleIdx.byName $site.Role.Name).listed (not $desc.listed) }}{{ $leakedRole = $desc.name }}{{ end -}}
+        {{- else if ne .Version.Name $site.Version.Name -}}
+          {{- $state = "version" -}}
+        {{- else if ne .Language.Lang $site.Language.Lang -}}
+          {{- $state = "language" -}}
+        {{- end -}}
+        {{- break -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (dict "target" $target "state" $state "marker" (cond (in (slice "latest" "version" "role") $state) $state "")
+    "leakedRole" $leakedRole "crossHost" (ne $targetSite.BaseURL $site.BaseURL)
+    "path" $path "file" (and (not $explicitVersion) (not $explicitRole) (not $unpublished)) "deployed" $deployed) -}}
