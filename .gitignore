@@ -1,6 +1,7 @@
 # Runtime credentials and deployment-only state
 /config/*
 !/config/gitlab.env.example
+!/config/artifacts.env.example
 /backups/
 
 # Generated site data and release artifacts
