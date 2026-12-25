@@ -28,20 +28,27 @@ gpuworks.zstack.ai {
 	@docs_meta path /docs/docs-manifest.json /docs/offline-search-index.*.json
 	header @docs_meta Cache-Control "no-store"
 
-	# Artifacts browser: synced documents carry their own inline scripts and
-	# styles (self-contained reports/mockups) plus Google Fonts, so the CSP is
-	# relaxed the same way as /docs/*. Raw files under /artifacts/f/ are shown
-	# inside wrapper pages via a same-origin iframe, hence X-Frame-Options
-	# SAMEORIGIN instead of DENY.
-	@artifacts path /artifacts/*
-	header @artifacts {
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' https://fonts.gstatic.com; base-uri 'none'; frame-ancestors 'self'; form-action 'self'"
-		X-Frame-Options "SAMEORIGIN"
-		Cache-Control "no-cache"
-		defer
+	# Artifacts web app (search, recent updates, markdown/HTML reader, online MR editor).
+	# Raw HTML reports under /artifacts/raw/ are framed same-origin and may carry
+	# inline styles/scripts and external image host links (iili.io / picui.cn).
+	@artifacts path /artifacts /artifacts/*
+	handle @artifacts {
+		header {
+			Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+			X-Frame-Options "SAMEORIGIN"
+			defer
+		}
+		reverse_proxy 127.0.0.1:8791 {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-For {http.request.remote.host}
+			header_up X-Forwarded-Proto https
+		}
 	}
 
-	file_server
+	handle {
+		file_server
+	}
 
 	log {
 		output file /var/log/caddy/gpuworks.zstack.ai.log

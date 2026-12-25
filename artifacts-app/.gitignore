@@ -1,0 +1,4 @@
+# Node modules & Vite build artifacts (rebuilt during Go binary packaging)
+frontend/node_modules/
+internal/web/dist/*
+!internal/web/dist/.gitkeep
