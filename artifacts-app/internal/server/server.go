@@ -19,8 +19,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"gpuworks.zstack.ai/artifacts-app/internal/access"
+	"gpuworks.zstack.ai/artifacts-app/internal/audit"
 	"gpuworks.zstack.ai/artifacts-app/internal/auth"
 	"gpuworks.zstack.ai/artifacts-app/internal/config"
+	"gpuworks.zstack.ai/artifacts-app/internal/dingtalk"
 	"gpuworks.zstack.ai/artifacts-app/internal/gitlab"
 	"gpuworks.zstack.ai/artifacts-app/internal/imghost"
 	"gpuworks.zstack.ai/artifacts-app/internal/repo"
@@ -33,21 +36,38 @@ type Server struct {
 	cfg      *config.Config
 	repo     *repo.Manager
 	auth     *auth.Manager
+	dingtalk *dingtalk.Manager
+	access   *access.Store
+	audit    *audit.Logger
 	gitlab   *gitlab.Client
 	uploader *imghost.Uploader
 	distFS   fs.FS
 	mux      *http.ServeMux
 }
 
-func New(cfg *config.Config, rm *repo.Manager, am *auth.Manager, gl *gitlab.Client, up *imghost.Uploader) (*Server, error) {
+// Deps holds optional access-gate and audit components alongside required core services.
+type Deps struct {
+	DingTalk *dingtalk.Manager
+	Access   *access.Store
+	Audit    *audit.Logger
+}
+
+func New(cfg *config.Config, rm *repo.Manager, am *auth.Manager, gl *gitlab.Client, up *imghost.Uploader, deps ...Deps) (*Server, error) {
 	distFS, err := web.DistFS()
 	if err != nil {
 		return nil, fmt.Errorf("load embedded web dist: %w", err)
+	}
+	var d Deps
+	if len(deps) > 0 {
+		d = deps[0]
 	}
 	s := &Server{
 		cfg:      cfg,
 		repo:     rm,
 		auth:     am,
+		dingtalk: d.DingTalk,
+		access:   d.Access,
+		audit:    d.Audit,
 		gitlab:   gl,
 		uploader: up,
 		distFS:   distFS,
@@ -66,34 +86,55 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) registerRoutes() {
 	bp := s.cfg.BasePath // e.g. "/artifacts"
 
+	// Health check remains anonymous for local systemd probe.
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
-	s.mux.HandleFunc("GET "+bp+"/api/meta", s.withGzip(s.handleMeta))
-	s.mux.HandleFunc("GET "+bp+"/api/tree", s.withGzip(s.handleTree))
-	s.mux.HandleFunc("GET "+bp+"/api/recent", s.withGzip(s.handleRecent))
-	s.mux.HandleFunc("GET "+bp+"/api/search", s.withGzip(s.handleSearch))
-	s.mux.HandleFunc("GET "+bp+"/api/file", s.withGzip(s.handleFile))
-	s.mux.HandleFunc("GET "+bp+"/api/dir", s.withGzip(s.handleDir))
-	s.mux.HandleFunc("POST "+bp+"/api/sync", s.handleSync)
 
-	s.mux.HandleFunc("GET "+bp+"/api/auth/me", s.handleAuthMe)
-	s.mux.HandleFunc("GET "+bp+"/api/auth/login", s.auth.StartLogin)
-	s.mux.HandleFunc("GET "+bp+"/api/auth/callback", s.auth.HandleCallback)
-	s.mux.HandleFunc("POST "+bp+"/api/auth/logout", s.handleAuthLogout)
+	// DingTalk access-gate authentication endpoints (unauthenticated by design).
+	s.mux.HandleFunc("GET "+bp+"/api/dingtalk/login", s.handleDingTalkLogin)
+	s.mux.HandleFunc("GET "+bp+"/api/dingtalk/callback", s.handleDingTalkCallback)
+	s.mux.HandleFunc("POST "+bp+"/api/dingtalk/client-login", s.handleDingTalkClientLogin)
+	s.mux.HandleFunc("GET "+bp+"/api/dingtalk/me", s.handleDingTalkMe)
+	s.mux.HandleFunc("POST "+bp+"/api/dingtalk/logout", s.handleDingTalkLogout)
+	s.mux.HandleFunc("GET "+bp+"/api/dingtalk/logout", s.handleDingTalkLogout)
 
-	s.mux.HandleFunc("POST "+bp+"/api/mr", s.handleSubmitMR)
-	s.mux.HandleFunc("GET "+bp+"/api/mrs", s.withGzip(s.handleListMRs))
-	s.mux.HandleFunc("POST "+bp+"/api/upload-image", s.handleUploadImage)
+	// Admin endpoints (require DingTalk login + admin role).
+	s.mux.HandleFunc("GET "+bp+"/api/admin/policy", s.requireAdmin(s.handleAdminGetPolicy))
+	s.mux.HandleFunc("GET "+bp+"/api/admin/departments", s.requireAdmin(s.withGzip(s.handleAdminListDepartments)))
+	s.mux.HandleFunc("POST "+bp+"/api/admin/users", s.requireAdmin(s.handleAdminAddUser))
+	s.mux.HandleFunc("DELETE "+bp+"/api/admin/users", s.requireAdmin(s.handleAdminRemoveUser))
+	s.mux.HandleFunc("POST "+bp+"/api/admin/departments", s.requireAdmin(s.handleAdminAddDept))
+	s.mux.HandleFunc("DELETE "+bp+"/api/admin/departments", s.requireAdmin(s.handleAdminRemoveDept))
+	s.mux.HandleFunc("GET "+bp+"/api/admin/audit", s.requireAdmin(s.withGzip(s.handleAdminAudit)))
+
+	// Content APIs (protected by DingTalk gate when enabled).
+	s.mux.HandleFunc("GET "+bp+"/api/meta", s.requireGate(true, s.withGzip(s.handleMeta)))
+	s.mux.HandleFunc("GET "+bp+"/api/tree", s.requireGate(true, s.withGzip(s.handleTree)))
+	s.mux.HandleFunc("GET "+bp+"/api/recent", s.requireGate(true, s.withGzip(s.handleRecent)))
+	s.mux.HandleFunc("GET "+bp+"/api/search", s.requireGate(true, s.withGzip(s.handleSearch)))
+	s.mux.HandleFunc("GET "+bp+"/api/file", s.requireGate(true, s.withGzip(s.handleFile)))
+	s.mux.HandleFunc("GET "+bp+"/api/dir", s.requireGate(true, s.withGzip(s.handleDir)))
+	s.mux.HandleFunc("POST "+bp+"/api/sync", s.requireGate(true, s.handleSync))
+
+	// GitLab OAuth endpoints for MR editing (kept independent of DingTalk cookies, gated by DingTalk access).
+	s.mux.HandleFunc("GET "+bp+"/api/auth/me", s.requireGate(true, s.handleAuthMe))
+	s.mux.HandleFunc("GET "+bp+"/api/auth/login", s.requireGate(false, s.auth.StartLogin))
+	s.mux.HandleFunc("GET "+bp+"/api/auth/callback", s.requireGate(false, s.auth.HandleCallback))
+	s.mux.HandleFunc("POST "+bp+"/api/auth/logout", s.requireGate(true, s.handleAuthLogout))
+
+	s.mux.HandleFunc("POST "+bp+"/api/mr", s.requireGate(true, s.handleSubmitMR))
+	s.mux.HandleFunc("GET "+bp+"/api/mrs", s.requireGate(true, s.withGzip(s.handleListMRs)))
+	s.mux.HandleFunc("POST "+bp+"/api/upload-image", s.requireGate(true, s.handleUploadImage))
 
 	// Raw repo files served verbatim with accurate MIME types (for markdown images, HTML iframes, downloads).
-	s.mux.HandleFunc("GET "+bp+"/raw/{path...}", s.handleRaw)
+	s.mux.HandleFunc("GET "+bp+"/raw/{path...}", s.requireGate(false, s.handleRaw))
 
 	// Redirect bare /artifacts -> /artifacts/
-	s.mux.HandleFunc("GET "+bp, func(w http.ResponseWriter, r *http.Request) {
+	s.mux.HandleFunc("GET "+bp, s.requireGate(false, func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, bp+"/", http.StatusMovedPermanently)
-	})
+	}))
 
 	// SPA assets and client-side routing fallback.
-	s.mux.HandleFunc("GET "+bp+"/{path...}", s.handleSPA)
+	s.mux.HandleFunc("GET "+bp+"/{path...}", s.requireGate(false, s.handleSPA))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -129,6 +170,7 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		"artifacts_project": s.cfg.ArtifactsProject,
 		"main_project":      s.cfg.MainProject,
 		"oauth_enabled":     s.auth.Enabled(),
+		"dingtalk_enabled":  s.gateEnabled(),
 		"image_hosts":       s.uploader.AvailableProviders(),
 	})
 }
@@ -218,6 +260,10 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	includeIgnored := q.Get("include_ignored") == "1" || q.Get("include_ignored") == "true"
 	limit := parseIntClamped(q.Get("limit"), 50, 1, 200)
 
+	if query != "" {
+		s.recordAudit(r, nil, audit.EventSearch, query, scope)
+	}
+
 	hits := snap.Search(repo.SearchOptions{
 		Query:          query,
 		Scope:          scope,
@@ -254,6 +300,8 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+
+	s.recordAudit(r, nil, audit.EventView, rel, "file")
 
 	resp := map[string]any{
 		"meta":        meta,
@@ -326,6 +374,12 @@ func (s *Server) handleDir(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "directory not found")
 		return
 	}
+
+	auditDir := dir
+	if auditDir == "" {
+		auditDir = "/"
+	}
+	s.recordAudit(r, nil, audit.EventView, auditDir, "dir")
 
 	type dirEntry struct {
 		Name       string    `json:"name"`
@@ -417,21 +471,20 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
-	sess, err := s.auth.ReadSession(r)
-	if err != nil {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"authenticated": false,
-			"oauth_enabled": s.auth.Enabled(),
-			"image_hosts":   s.uploader.AvailableProviders(),
-		})
-		return
+	resp := map[string]any{
+		"authenticated":    false,
+		"oauth_enabled":    s.auth.Enabled(),
+		"dingtalk_enabled": s.gateEnabled(),
+		"image_hosts":      s.uploader.AvailableProviders(),
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated": true,
-		"oauth_enabled": s.auth.Enabled(),
-		"user":          sess.Public(),
-		"image_hosts":   s.uploader.AvailableProviders(),
-	})
+	if gp := gateFromContext(r.Context()); gp != nil {
+		resp["dingtalk_user"] = gp.Identity.Public(gp.IsAdmin)
+	}
+	if sess, err := s.auth.ReadSession(r); err == nil {
+		resp["authenticated"] = true
+		resp["user"] = sess.Public()
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
@@ -475,6 +528,7 @@ func (s *Server) handleSubmitMR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.recordAudit(r, nil, audit.EventMRSubmit, req.Path, fmt.Sprintf("MR !%d (%s) gitlab:%s", res.IID, req.Mode, sess.Username))
 	writeJSON(w, http.StatusOK, res)
 }
 
@@ -564,6 +618,15 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+
+	// Log direct document/raw opens, skipping embedded subresource fetches (images/CSS/JS inside pages).
+	dest := strings.ToLower(r.Header.Get("Sec-Fetch-Dest"))
+	ext := strings.ToLower(path.Ext(rel))
+	isSubresource := dest == "image" || dest == "style" || dest == "script" || dest == "font"
+	if !isSubresource || ext == ".html" || ext == ".htm" || ext == ".pdf" {
+		s.recordAudit(r, nil, audit.EventView, rel, "raw")
+	}
+
 	// Ensure HTML files inside iframe work cleanly and static assets cache reasonably.
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, fullPath)
@@ -571,7 +634,8 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSPA(w http.ResponseWriter, r *http.Request) {
 	rel := strings.TrimPrefix(r.PathValue("path"), "/")
-	if rel != "" && !strings.HasPrefix(rel, "browse/") && rel != "browse" {
+	isClientRoute := rel == "" || rel == "browse" || strings.HasPrefix(rel, "browse/") || rel == "admin" || strings.HasPrefix(rel, "admin/")
+	if !isClientRoute {
 		if f, err := s.distFS.Open(rel); err == nil {
 			defer f.Close()
 			if st, serr := f.Stat(); serr == nil && !st.IsDir() {
@@ -582,6 +646,13 @@ func (s *Server) handleSPA(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+
+	// Record landing on root page or admin page directly; /browse/* logs via /api/file or /api/dir.
+	if rel == "" {
+		s.recordAudit(r, nil, audit.EventView, "/", "page")
+	} else if rel == "admin" || strings.HasPrefix(rel, "admin/") {
+		s.recordAudit(r, nil, audit.EventView, "/admin", "page")
 	}
 
 	data, err := fs.ReadFile(s.distFS, "index.html")

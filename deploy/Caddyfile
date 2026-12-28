@@ -34,7 +34,7 @@ gpuworks.zstack.ai {
 	@artifacts path /artifacts /artifacts/*
 	handle @artifacts {
 		header {
-			Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+			Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline' https://g.alicdn.com; connect-src 'self'; font-src 'self' data: https://fonts.gstatic.com; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://login.dingtalk.com"
 			X-Frame-Options "SAMEORIGIN"
 			defer
 		}

@@ -13,6 +13,7 @@ export interface MetaInfo {
   artifacts_project: string;
   main_project: string;
   oauth_enabled: boolean;
+  dingtalk_enabled?: boolean;
   image_hosts: string[];
 }
 
@@ -115,11 +116,97 @@ export interface AuthUser {
   avatar_url?: string;
 }
 
+export interface DingTalkUser {
+  user_id: string;
+  name: string;
+  avatar_url?: string;
+  departments: string[];
+  is_admin: boolean;
+}
+
 export interface AuthMeResponse {
   authenticated: boolean;
   oauth_enabled: boolean;
+  dingtalk_enabled?: boolean;
   user?: AuthUser;
+  dingtalk_user?: DingTalkUser;
   image_hosts: string[];
+}
+
+export interface DeptInfo {
+  id: number;
+  parent_id: number;
+  name: string;
+  path: string;
+}
+
+export interface DeptRule {
+  dept_id?: number;
+  name: string;
+  include_children: boolean;
+  added_by: string;
+  added_at: number;
+}
+
+export interface UserRule {
+  name: string;
+  added_by: string;
+  added_at: number;
+}
+
+export interface AccessPolicy {
+  admins: string[];
+  departments: DeptRule[];
+  users: UserRule[];
+}
+
+export interface AuditRecord {
+  t: number;
+  e: string;
+  u?: string;
+  i?: string;
+  d?: string;
+  p?: string;
+  m?: string;
+  ip?: string;
+  ua?: string;
+}
+
+export interface AuditStorageStats {
+  total_bytes: number;
+  file_count: number;
+  oldest_date?: string;
+  newest_date?: string;
+  retention_days: number;
+  max_bytes: number;
+}
+
+export interface AuditUserSummary {
+  user: string;
+  dept?: string;
+  views: number;
+  searches: number;
+  logins: number;
+  mr_submits: number;
+  denied: number;
+  last_seen: number;
+}
+
+export interface AuditDaySummary {
+  day: string;
+  views: number;
+  logins: number;
+  denied: number;
+  users: number;
+}
+
+export interface AuditQueryResult {
+  days: number;
+  total_match: number;
+  storage: AuditStorageStats;
+  by_user: AuditUserSummary[];
+  by_day: AuditDaySummary[];
+  recent: AuditRecord[];
 }
 
 export interface OpenMR {
@@ -181,6 +268,10 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
       data = { error: text };
     }
   }
+  if (res.status === 401 && data?.login_required) {
+    // DingTalk session expired: reload page to show DingTalk login gate.
+    window.location.reload();
+  }
   if (!res.ok) {
     const err = new Error(data?.error || `HTTP ${res.status}`) as Error & { status?: number };
     err.status = res.status;
@@ -216,6 +307,7 @@ export const api = {
     ),
   authMe: () => apiFetch<AuthMeResponse>('/api/auth/me'),
   logout: () => apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  dingtalkLogout: () => apiFetch<{ ok: boolean }>('/api/dingtalk/logout', { method: 'POST' }),
   loginUrl: (returnTo: string) => `${BASE}/api/auth/login?return_to=${encodeURIComponent(returnTo)}`,
   listMRs: () => apiFetch<{ mrs: OpenMR[]; error?: string }>('/api/mrs'),
   submitMR: (payload: SubmitMRPayload) =>
@@ -231,5 +323,41 @@ export const api = {
       `/api/upload-image?provider=${encodeURIComponent(provider)}`,
       { method: 'POST', body: form },
     );
+  },
+
+  // Admin APIs (DingTalk admins only)
+  adminPolicy: () => apiFetch<AccessPolicy>('/api/admin/policy'),
+  adminDepartments: (refresh = false) =>
+    apiFetch<{ departments: DeptInfo[] }>(`/api/admin/departments${refresh ? '?refresh=1' : ''}`),
+  adminAddUser: (name: string) =>
+    apiFetch<AccessPolicy>('/api/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+  adminRemoveUser: (name: string) =>
+    apiFetch<AccessPolicy>(`/api/admin/users?name=${encodeURIComponent(name)}`, {
+      method: 'DELETE',
+    }),
+  adminAddDept: (payload: { dept_id?: number; name: string; include_children: boolean }) =>
+    apiFetch<AccessPolicy>('/api/admin/departments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  adminRemoveDept: (payload: { dept_id?: number; name: string }) =>
+    apiFetch<AccessPolicy>('/api/admin/departments', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  adminAudit: (params: { days?: number; user?: string; type?: string; path?: string; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.days) q.set('days', String(params.days));
+    if (params.user) q.set('user', params.user);
+    if (params.type) q.set('type', params.type);
+    if (params.path) q.set('path', params.path);
+    if (params.limit) q.set('limit', String(params.limit));
+    return apiFetch<AuditQueryResult>(`/api/admin/audit?${q}`);
   },
 };

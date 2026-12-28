@@ -10,8 +10,11 @@ import (
 	"syscall"
 	"time"
 
+	"gpuworks.zstack.ai/artifacts-app/internal/access"
+	"gpuworks.zstack.ai/artifacts-app/internal/audit"
 	"gpuworks.zstack.ai/artifacts-app/internal/auth"
 	"gpuworks.zstack.ai/artifacts-app/internal/config"
+	"gpuworks.zstack.ai/artifacts-app/internal/dingtalk"
 	"gpuworks.zstack.ai/artifacts-app/internal/gitlab"
 	"gpuworks.zstack.ai/artifacts-app/internal/imghost"
 	"gpuworks.zstack.ai/artifacts-app/internal/repo"
@@ -36,10 +39,37 @@ func main() {
 	if err != nil {
 		log.Fatalf("init auth: %v", err)
 	}
+	dt, err := dingtalk.NewManager(cfg)
+	if err != nil {
+		log.Fatalf("init dingtalk: %v", err)
+	}
+	acc, err := access.NewStore(
+		cfg.AccessFilePath(),
+		cfg.DingTalkAdminUsers,
+		cfg.DingTalkAllowedUsers,
+		cfg.DingTalkAllowedDepts,
+	)
+	if err != nil {
+		log.Fatalf("init access store: %v", err)
+	}
+	aud, err := audit.NewLogger(audit.Options{
+		Dir:           cfg.AuditDirPath(),
+		RetentionDays: cfg.AuditRetentionDays,
+		MaxBytes:      cfg.AuditMaxBytes,
+	})
+	if err != nil {
+		log.Fatalf("init audit logger: %v", err)
+	}
+	defer aud.Close()
+
 	gl := gitlab.NewClient(cfg.GitLabURL, cfg.ArtifactsProject, cfg.GitBranch)
 	up := imghost.NewUploader(cfg.FreeImageURL, cfg.FreeImageAPIKey, cfg.PicuiBaseURL, cfg.PicuiToken)
 
-	srv, err := server.New(cfg, rm, am, gl, up)
+	srv, err := server.New(cfg, rm, am, gl, up, server.Deps{
+		DingTalk: dt,
+		Access:   acc,
+		Audit:    aud,
+	})
 	if err != nil {
 		log.Fatalf("init server: %v", err)
 	}
@@ -80,6 +110,20 @@ func main() {
 		}()
 	}
 
+	// Periodic audit log compression & retention maintenance.
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				_ = aud.Maintain()
+			}
+		}
+	}()
+
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           srv.Handler(),
@@ -89,8 +133,8 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("artifacts-server listening on %s (base=%s, oauth=%v, imghosts=%v)",
-			cfg.ListenAddr, cfg.BasePath, cfg.OAuthEnabled(), up.AvailableProviders())
+		log.Printf("artifacts-server listening on %s (base=%s, dingtalk_gate=%v, admins=%d, gitlab_oauth=%v, audit_retention=%dd, imghosts=%v)",
+			cfg.ListenAddr, cfg.BasePath, cfg.DingTalkEnabled(), len(cfg.DingTalkAdminUsers), cfg.OAuthEnabled(), cfg.AuditRetentionDays, up.AvailableProviders())
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("http server failed: %v", err)
 		}

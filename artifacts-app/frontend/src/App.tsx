@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronRight,
+  GitBranch,
   LogIn,
   LogOut,
   Menu,
@@ -9,9 +10,11 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Shield,
 } from 'lucide-react';
 import {
   api,
+  BASE,
   type AuthMeResponse,
   type DirResponse,
   type FileResponse,
@@ -29,9 +32,11 @@ import { DirView, FileView } from './components/FileView';
 import { EditorView } from './components/EditorView';
 import { SubmitMrModal } from './components/SubmitMrModal';
 import { NewFileModal } from './components/NewFileModal';
+import { AdminView } from './components/AdminView';
 
 type ViewState =
   | { kind: 'home' }
+  | { kind: 'admin' }
   | { kind: 'loading'; path: string }
   | { kind: 'file'; data: FileResponse }
   | { kind: 'dir'; data: DirResponse }
@@ -51,6 +56,10 @@ interface PendingSubmit {
 
 const SIDEBAR_WIDTH_KEY = 'gw_artifacts_sidebar_w';
 
+function isAdminPath(pathname: string): boolean {
+  return pathname === `${BASE}/admin` || pathname.startsWith(`${BASE}/admin/`);
+}
+
 function indexNodeTypes(root: TreeNode | null): Map<string, 'd' | 'f'> {
   const map = new Map<string, 'd' | 'f'>();
   const walk = (n: TreeNode) => {
@@ -67,8 +76,11 @@ export default function App() {
   const [nodeTypes, setNodeTypes] = useState<Map<string, 'd' | 'f'>>(new Map());
   const [auth, setAuth] = useState<AuthMeResponse | null>(null);
 
+  const [inAdmin, setInAdmin] = useState<boolean>(() => isAdminPath(window.location.pathname));
   const [activePath, setActivePath] = useState<string>(() => parseBrowsePath(window.location.pathname));
-  const [view, setView] = useState<ViewState>({ kind: 'home' });
+  const [view, setView] = useState<ViewState>(() =>
+    isAdminPath(window.location.pathname) ? { kind: 'admin' } : { kind: 'home' },
+  );
 
   // Persistent expanded directories: NEVER collapsed unexpectedly when clicking HTML or any file!
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() => {
@@ -131,7 +143,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Load route content whenever activePath changes.
+  // Load route content whenever activePath or inAdmin changes.
   const loadPath = useCallback(
     async (relPath: string, hintIsDir?: boolean) => {
       if (!relPath) {
@@ -186,14 +198,21 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (inAdmin) {
+      setView({ kind: 'admin' });
+      document.title = '访问管理与审计 · GPUWorks Artifacts';
+      return;
+    }
     void loadPath(activePath);
-  }, [activePath, loadPath]);
+  }, [activePath, inAdmin, loadPath]);
 
   // Support browser back/forward navigation.
   useEffect(() => {
     const onPop = () => {
       setEditor(null);
-      setActivePath(parseBrowsePath(window.location.pathname));
+      const admin = isAdminPath(window.location.pathname);
+      setInAdmin(admin);
+      setActivePath(admin ? '' : parseBrowsePath(window.location.pathname));
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -217,6 +236,7 @@ export default function App() {
 
   const navigate = useCallback((relPath: string, isDir?: boolean) => {
     setEditor(null);
+    setInAdmin(false);
     const targetUrl = browseUrl(relPath);
     if (window.location.pathname !== targetUrl) {
       window.history.pushState({ path: relPath }, '', targetUrl);
@@ -229,6 +249,16 @@ export default function App() {
         return next;
       });
     }
+  }, []);
+
+  const navigateAdmin = useCallback(() => {
+    setEditor(null);
+    const targetUrl = `${BASE}/admin`;
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState({ admin: true }, '', targetUrl);
+    }
+    setActivePath('');
+    setInAdmin(true);
   }, []);
 
   const handleToggleDir = useCallback((dirPath: string) => {
@@ -246,7 +276,7 @@ export default function App() {
     try {
       const res = await api.sync();
       await loadCoreData();
-      if (activePath) {
+      if (!inAdmin && activePath) {
         await loadPath(activePath);
       }
       showToast(res.changed ? `已同步到最新提交 ${res.short_commit}` : `已是最新 (${res.short_commit})`);
@@ -264,6 +294,7 @@ export default function App() {
         showToast('目前仅支持在线编辑 Markdown 文件');
         return;
       }
+      setInAdmin(false);
       setEditor({
         mode: 'edit',
         path: f.meta.path,
@@ -276,6 +307,7 @@ export default function App() {
   };
 
   const handleStartNewFile = (relPath: string, template: string) => {
+    setInAdmin(false);
     setEditor({
       mode: 'create',
       path: relPath,
@@ -292,7 +324,12 @@ export default function App() {
   const handleLogout = async () => {
     await api.logout();
     setAuth((prev) => (prev ? { ...prev, authenticated: false, user: undefined } : prev));
-    showToast('已退出 GitLab 登录');
+    showToast('已退出 GitLab 编辑授权（钉钉访问会话保留）');
+  };
+
+  const handleDingTalkLogout = async () => {
+    await api.dingtalkLogout();
+    window.location.href = `${BASE}/`;
   };
 
   // Drag handle to resize sidebar width.
@@ -321,6 +358,7 @@ export default function App() {
   const crumbs = activePath ? activePath.split('/').filter(Boolean) : [];
   const currentDirForNew =
     view.kind === 'dir' ? view.data.path : activePath ? dirname(activePath) : '';
+  const dtUser = auth?.dingtalk_user;
 
   return (
     <div className="app-shell">
@@ -329,7 +367,7 @@ export default function App() {
           <Sidebar
             tree={tree}
             activePath={activePath}
-            isHome={view.kind === 'home' && !editor}
+            isHome={view.kind === 'home' && !editor && !inAdmin}
             expandedDirs={expandedDirs}
             onToggleDir={handleToggleDir}
             onSelectPath={(p, isDir) => navigate(p, isDir)}
@@ -368,29 +406,36 @@ export default function App() {
               <button type="button" className="crumb-btn" onClick={() => navigate('')}>
                 artifacts
               </button>
-              {crumbs.map((seg, idx) => {
-                const segPath = crumbs.slice(0, idx + 1).join('/');
-                const isLast = idx === crumbs.length - 1;
-                return (
-                  <React.Fragment key={segPath}>
-                    <ChevronRight size={13} className="crumb-sep" />
-                    {isLast ? (
-                      <span className="crumb-current" title={segPath}>
-                        {seg}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="crumb-btn"
-                        title={segPath}
-                        onClick={() => navigate(segPath, true)}
-                      >
-                        {seg}
-                      </button>
-                    )}
-                  </React.Fragment>
-                );
-              })}
+              {inAdmin ? (
+                <>
+                  <ChevronRight size={13} className="crumb-sep" />
+                  <span className="crumb-current">访问管理与审计</span>
+                </>
+              ) : (
+                crumbs.map((seg, idx) => {
+                  const segPath = crumbs.slice(0, idx + 1).join('/');
+                  const isLast = idx === crumbs.length - 1;
+                  return (
+                    <React.Fragment key={segPath}>
+                      <ChevronRight size={13} className="crumb-sep" />
+                      {isLast ? (
+                        <span className="crumb-current" title={segPath}>
+                          {seg}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="crumb-btn"
+                          title={segPath}
+                          onClick={() => navigate(segPath, true)}
+                        >
+                          {seg}
+                        </button>
+                      )}
+                    </React.Fragment>
+                  );
+                })
+              )}
             </nav>
           </div>
 
@@ -424,21 +469,50 @@ export default function App() {
               <span className="hide-sm">{meta ? meta.short_commit : '同步'}</span>
             </button>
 
+            {dtUser?.is_admin && (
+              <button
+                type="button"
+                className={`btn btn-sm ${inAdmin ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={navigateAdmin}
+                title="管理放行部门、成员与查看访问审计日志"
+              >
+                <Shield size={13} />
+                <span className="hide-sm">访问管理</span>
+              </button>
+            )}
+
             {auth?.authenticated && auth.user ? (
-              <div className="user-pill">
-                <span className="user-name" title={`已登录 GitLab: ${auth.user.username}`}>
-                  {auth.user.name || auth.user.username}
-                </span>
-                <button type="button" className="icon-btn" title="退出登录" onClick={handleLogout}>
-                  <LogOut size={14} />
+              <div className="user-pill gl-pill" title={`GitLab 编辑授权: ${auth.user.username}`}>
+                <GitBranch size={12} className="pill-ico" />
+                <span className="user-name">{auth.user.username}</span>
+                <button type="button" className="icon-btn" title="退出 GitLab 编辑授权" onClick={handleLogout}>
+                  <LogOut size={13} />
                 </button>
               </div>
             ) : auth?.oauth_enabled ? (
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => handleLogin(false)}>
-                <LogIn size={14} />
-                <span>GitLab 登录</span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                title="授权 GitLab 账号以在线提交 MR"
+                onClick={() => handleLogin(false)}
+              >
+                <LogIn size={13} />
+                <span className="hide-sm">GitLab 编辑</span>
               </button>
             ) : null}
+
+            {dtUser && (
+              <div
+                className="user-pill dt-pill"
+                title={`钉钉已登录: ${dtUser.name}${dtUser.departments?.length ? ` (${dtUser.departments.join(' / ')})` : ''}`}
+              >
+                <span className="dt-dot" aria-hidden="true" />
+                <span className="user-name">{dtUser.name}</span>
+                <button type="button" className="icon-btn" title="退出钉钉登录" onClick={handleDingTalkLogout}>
+                  <LogOut size={13} />
+                </button>
+              </div>
+            )}
 
             <a className="top-link hide-md" href="/docs/">
               文档
@@ -449,7 +523,9 @@ export default function App() {
           </div>
         </header>
 
-        <main className={`main-content ${view.kind === 'file' && view.data.kind === 'html' && !editor ? 'is-fullbleed' : ''} ${editor ? 'is-fullbleed' : ''}`}>
+        <main
+          className={`main-content ${view.kind === 'file' && view.data.kind === 'html' && !editor ? 'is-fullbleed' : ''} ${editor ? 'is-fullbleed' : ''}`}
+        >
           {editor ? (
             <EditorView
               key={`${editor.mode}:${editor.path}`}
@@ -463,6 +539,8 @@ export default function App() {
               onOpenSubmitMR={(content, attachments) => setPendingSubmit({ content, attachments })}
               onTriggerLogin={() => handleLogin(editor.mode === 'edit')}
             />
+          ) : view.kind === 'admin' ? (
+            <AdminView currentUser={dtUser} onBackHome={() => navigate('')} showToast={showToast} />
           ) : view.kind === 'home' ? (
             <RecentView
               meta={meta}
@@ -476,7 +554,9 @@ export default function App() {
           ) : view.kind === 'error' ? (
             <div className="page-container">
               <div className="empty-box error-box">
-                <p>无法加载 <code>{view.path}</code>：{view.message}</p>
+                <p>
+                  无法加载 <code>{view.path}</code>：{view.message}
+                </p>
                 <button type="button" className="btn btn-primary" onClick={() => navigate('')}>
                   返回首页
                 </button>
@@ -521,11 +601,7 @@ export default function App() {
         </main>
       </div>
 
-      <SearchModal
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-        onSelect={(p) => navigate(p)}
-      />
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} onSelect={(p) => navigate(p)} />
 
       {editor && pendingSubmit && (
         <SubmitMrModal
