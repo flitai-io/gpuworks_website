@@ -641,6 +641,8 @@ func (s *Server) handleSPA(w http.ResponseWriter, r *http.Request) {
 			if st, serr := f.Stat(); serr == nil && !st.IsDir() {
 				if strings.HasPrefix(rel, "assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				} else if strings.HasPrefix(rel, "vendor/") {
+					w.Header().Set("Cache-Control", "public, max-age=604800")
 				}
 				http.ServeContent(w, r, st.Name(), st.ModTime(), f.(io.ReadSeeker))
 				return

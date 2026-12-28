@@ -163,5 +163,27 @@ func TestServerEndpointsRawChineseAndAuthGuards(t *testing.T) {
 		t.Fatalf("SPA browse route expected 200 html, got %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 
+	// 8. Vendored diagram engines are served with cache headers and JS content-type (never HTML fallback).
+	for _, vp := range []string{
+		"/artifacts/vendor/mermaid/mermaid.min.js",
+		"/artifacts/vendor/echarts/echarts.min.js",
+		"/artifacts/vendor/infographic/infographic.min.js",
+		"/artifacts/vendor/markmap/markmap.js",
+		"/artifacts/vendor/plantuml/plantuml.js",
+		"/artifacts/vendor/plantuml/viz-global.js",
+	} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, vp, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("vendor asset %s expected 200, got %d", vp, rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "javascript") {
+			t.Fatalf("vendor asset %s expected javascript content-type, got %q", vp, ct)
+		}
+		if cc := rec.Header().Get("Cache-Control"); !strings.Contains(cc, "max-age=") {
+			t.Fatalf("vendor asset %s expected Cache-Control max-age, got %q", vp, cc)
+		}
+	}
+
 	_ = time.Now()
 }

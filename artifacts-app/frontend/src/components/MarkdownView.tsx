@@ -3,6 +3,7 @@ import { Copy, Check, Edit3, ExternalLink, List, X } from 'lucide-react';
 import type { FileMeta, MetaInfo } from '../api';
 import { renderMarkdown } from '../utils/markdown';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
+import { MarkdownBody } from './MarkdownBody';
 
 interface MarkdownViewProps {
   docPath: string;
@@ -35,7 +36,8 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
 
   const handleBodyClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
-    if (target.tagName === 'IMG') {
+    if (target.closest('.diagram-card')) return;
+    if (target.tagName === 'IMG' && target.classList.contains('md-img')) {
       const src = (target as HTMLImageElement).src;
       if (src) setLightboxSrc(src);
       return;
@@ -107,11 +109,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
           </div>
         )}
 
-        <div
-          className="md-body"
-          onClick={handleBodyClick}
-          dangerouslySetInnerHTML={{ __html: rendered.html }}
-        />
+        <MarkdownBody rendered={rendered} onClick={handleBodyClick} />
       </article>
 
       {showToc && (

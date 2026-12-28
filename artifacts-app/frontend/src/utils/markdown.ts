@@ -1,4 +1,4 @@
-import { Marked, Renderer } from 'marked';
+import { Marked, Renderer, type TokenizerAndRendererExtension } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from './hljs';
 import { browseUrl, dirname, normalizePosixPath, rawUrl } from './format';
@@ -20,10 +20,108 @@ export interface TocItem {
   id: string;
 }
 
+export type DiagramKind =
+  | 'mermaid'
+  | 'echarts'
+  | 'markmap'
+  | 'infographic'
+  | 'plantuml'
+  | 'graphviz';
+
+export interface DiagramAttrs {
+  height?: string;
+  theme?: string;
+  full?: boolean;
+}
+
+export interface DiagramSpec {
+  id: string;
+  kind: DiagramKind;
+  source: string;
+  attrs: DiagramAttrs;
+}
+
+export interface MathSpec {
+  id: string;
+  tex: string;
+  display: boolean;
+}
+
 export interface RenderedMarkdown {
   frontmatter: Frontmatter;
   html: string;
   toc: TocItem[];
+  diagrams: DiagramSpec[];
+  math: MathSpec[];
+}
+
+const DIAGRAM_LANG_MAP: Record<string, DiagramKind> = {
+  mermaid: 'mermaid',
+  echarts: 'echarts',
+  markmap: 'markmap',
+  infographic: 'infographic',
+  plantuml: 'plantuml',
+  puml: 'plantuml',
+  graphviz: 'graphviz',
+  dot: 'graphviz',
+};
+
+const MATH_LANGS = new Set(['math', 'latex', 'tex', 'katex']);
+
+const CALLOUT_LABELS: Record<string, string> = {
+  note: '说明',
+  tip: '提示',
+  important: '重要',
+  warning: '注意',
+  caution: '警告',
+  success: '成功',
+  danger: '危险',
+  question: '问题',
+  example: '示例',
+  quote: '引用',
+  details: '详情',
+};
+
+const SAFE_CSS_LENGTH = /^(?:auto|\d+(?:\.\d+)?(?:px|rem|em|vh|vw|%))$/i;
+const SAFE_THEME_NAME = /^[a-zA-Z0-9_-]{1,64}$/;
+
+/**
+ * Parse a fenced code info string supporting oink-style brace attributes, e.g.:
+ *   `echarts {height="380px" theme="dark" full=true}`
+ *   `infographic {height="220px"}`
+ *   `mermaid`
+ */
+export function parseFenceInfo(rawLang: string): { language: string; attrs: DiagramAttrs } {
+  const trimmed = (rawLang || '').trim();
+  if (!trimmed) return { language: '', attrs: {} };
+
+  const match = trimmed.match(/^([^\s{]+)([\s\S]*)$/);
+  const language = (match ? match[1] : trimmed).toLowerCase();
+  const rest = (match ? match[2] : '').trim();
+  const attrs: DiagramAttrs = {};
+
+  if (!rest) return { language, attrs };
+
+  const attrBody = rest.startsWith('{') && rest.endsWith('}') ? rest.slice(1, -1) : rest;
+  const pairRe = /([a-zA-Z_][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g;
+  let m: RegExpExecArray | null;
+  while ((m = pairRe.exec(attrBody)) !== null) {
+    const key = m[1].toLowerCase();
+    const val = (m[2] ?? m[3] ?? m[4] ?? '').trim();
+    if (key === 'height') {
+      const normalized = /^\d+(?:\.\d+)?$/.test(val) ? `${val}px` : val;
+      if (SAFE_CSS_LENGTH.test(normalized)) {
+        attrs.height = normalized;
+      }
+    } else if (key === 'theme') {
+      if (SAFE_THEME_NAME.test(val)) {
+        attrs.theme = val;
+      }
+    } else if (key === 'full') {
+      attrs.full = val.toLowerCase() === 'true';
+    }
+  }
+  return { language, attrs };
 }
 
 export function splitFrontmatter(markdown: string): { frontmatter: Frontmatter; body: string } {
@@ -179,6 +277,16 @@ export function renderMarkdown(
   const { frontmatter, body } = splitFrontmatter(markdown);
   const toc: TocItem[] = [];
   const seenIds = new Map<string, number>();
+  const diagrams: DiagramSpec[] = [];
+  const math: MathSpec[] = [];
+
+  const addMath = (tex: string, display: boolean): string => {
+    const id = `math-${math.length}`;
+    math.push({ id, tex: tex.trim(), display });
+    return display
+      ? `<div class="md-math-block" data-math-id="${id}"></div>\n`
+      : `<span class="md-math-inline" data-math-id="${id}"></span>`;
+  };
 
   const pendingMap = new Map<string, PendingAttachment>();
   if (options?.pendingAttachments) {
@@ -201,7 +309,21 @@ export function renderMarkdown(
   };
 
   renderer.code = function ({ text, lang }) {
-    const language = (lang || '').trim().split(/\s+/)[0];
+    const { language, attrs } = parseFenceInfo(lang || '');
+    const trimmed = text.trim();
+
+    if (language && DIAGRAM_LANG_MAP[language] && trimmed) {
+      const kind = DIAGRAM_LANG_MAP[language];
+      const id = `diag-${diagrams.length}`;
+      diagrams.push({ id, kind, source: text, attrs });
+      const fullClass = attrs.full ? ' is-full' : '';
+      return `<div class="md-diagram-slot${fullClass}" data-diagram-id="${id}" data-diagram-kind="${kind}"></div>\n`;
+    }
+
+    if (language && MATH_LANGS.has(language) && trimmed) {
+      return addMath(trimmed, true);
+    }
+
     let highlighted = '';
     if (language && hljs.getLanguage(language)) {
       highlighted = hljs.highlight(text, { language }).value;
@@ -210,6 +332,32 @@ export function renderMarkdown(
     }
     const langClass = language ? ` language-${escapeHtml(language)}` : '';
     return `<pre class="code-block"><code class="hljs${langClass}">${highlighted}</code></pre>\n`;
+  };
+
+  renderer.blockquote = function ({ tokens }) {
+    const innerHtml = this.parser.parse(tokens);
+    // Support GitHub & oink-style callout alerts: > [!NOTE], > [!TIP] Custom title, > [!DETAILS]-
+    const alertRe = /^<p>\s*\[!([A-Za-z]+)\]([+-])?(?:[ \t]+([^<\n][^\n]*?))?(?:\n|<br\s*\/?>|<\/p>)/;
+    const m = innerHtml.match(alertRe);
+    if (m) {
+      const type = m[1].toLowerCase();
+      if (CALLOUT_LABELS[type]) {
+        const sign = m[2] || '';
+        const customTitle = (m[3] || '').trim();
+        const title = customTitle || CALLOUT_LABELS[type];
+        const collapsible = sign === '-' || sign === '+' || type === 'details';
+        const openAttr = sign === '+' ? ' open' : '';
+        const endedP = m[0].endsWith('</p>');
+        const rest = endedP
+          ? innerHtml.slice(m[0].length)
+          : `<p>${innerHtml.slice(m[0].length)}`;
+        if (collapsible) {
+          return `<details class="md-callout md-callout-${type}"${openAttr}><summary class="md-callout-title"><span class="md-callout-badge">${escapeHtml(type.toUpperCase())}</span><span>${escapeHtml(title)}</span></summary><div class="md-callout-body">${rest}</div></details>\n`;
+        }
+        return `<div class="md-callout md-callout-${type}" role="note"><div class="md-callout-title"><span class="md-callout-badge">${escapeHtml(type.toUpperCase())}</span><span>${escapeHtml(title)}</span></div><div class="md-callout-body">${rest}</div></div>\n`;
+      }
+    }
+    return `<blockquote>\n${innerHtml}</blockquote>\n`;
   };
 
   renderer.image = function ({ href, title, text }) {
@@ -231,12 +379,89 @@ export function renderMarkdown(
     return `<a href="${escapeHtml(r.href)}"${titleAttr}>${inner}</a>`;
   };
 
+  const blockMathExt: TokenizerAndRendererExtension = {
+    name: 'blockMath',
+    level: 'block',
+    start(src) {
+      const i1 = src.indexOf('$$');
+      const i2 = src.indexOf('\\[');
+      if (i1 < 0) return i2;
+      if (i2 < 0) return i1;
+      return Math.min(i1, i2);
+    },
+    tokenizer(src) {
+      const mDollar = src.match(/^\$\$(?:[ \t]*\n([\s\S]+?)\n[ \t]*|[ \t]*([^\n]+?)[ \t]*)\$\$(?:[ \t]*(?:\n+|$))/);
+      if (mDollar) {
+        const tex = (mDollar[1] ?? mDollar[2] ?? '').trim();
+        if (tex) {
+          return { type: 'blockMath', raw: mDollar[0], tex };
+        }
+      }
+      const mBracket = src.match(/^\\\[[ \t]*\n?([\s\S]+?)\n?[ \t]*\\\](?:[ \t]*(?:\n+|$))/);
+      if (mBracket) {
+        const tex = mBracket[1].trim();
+        if (tex) {
+          return { type: 'blockMath', raw: mBracket[0], tex };
+        }
+      }
+      return undefined;
+    },
+    renderer(token) {
+      return addMath(String((token as { tex?: string }).tex || ''), true);
+    },
+  };
+
+  const inlineMathExt: TokenizerAndRendererExtension = {
+    name: 'inlineMath',
+    level: 'inline',
+    start(src) {
+      const i1 = src.indexOf('$');
+      const i2 = src.indexOf('\\(');
+      if (i1 < 0) return i2;
+      if (i2 < 0) return i1;
+      return Math.min(i1, i2);
+    },
+    tokenizer(src) {
+      // \( ... \) inline LaTeX (used in oink / Hugo docs)
+      const mParen = src.match(/^\\\((.+?)\\\)/);
+      if (mParen) {
+        const tex = mParen[1].trim();
+        if (tex) {
+          return { type: 'inlineMath', raw: mParen[0], tex, display: false };
+        }
+      }
+      // Inline $$ ... $$
+      const mDouble = src.match(/^\$\$([^\n]+?)\$\$/);
+      if (mDouble) {
+        const tex = mDouble[1].trim();
+        if (tex) {
+          return { type: 'inlineMath', raw: mDouble[0], tex, display: true };
+        }
+      }
+      // Inline $ ... $ — avoid matching currency ("$100 and $200") or shell vars ("$HOME and $PATH")
+      const mSingle = src.match(/^\$(?!\s|\$)((?:\\\$|[^$\n])+?)(?<!\s)\$(?![0-9A-Za-z_$])/);
+      if (mSingle) {
+        const tex = mSingle[1].trim();
+        // Skip plain numbers/words that look like currency ranges
+        if (tex && !/^\d[\d,.]*$/.test(tex)) {
+          return { type: 'inlineMath', raw: mSingle[0], tex, display: false };
+        }
+      }
+      return undefined;
+    },
+    renderer(token) {
+      const t = token as { tex?: string; display?: boolean };
+      return addMath(String(t.tex || ''), Boolean(t.display));
+    },
+  };
+
   const marked = new Marked({ gfm: true, breaks: false, renderer });
+  marked.use({ extensions: [blockMathExt, inlineMathExt] });
   const rawHtml = marked.parse(body) as string;
 
   // Sanitize and also rewrite any raw HTML <img src="..."> or <a href="..."> embedded inside markdown.
   const cleanHtml = DOMPurify.sanitize(rawHtml, {
-    ADD_ATTR: ['target', 'rel', 'loading', 'data-internal-path'],
+    ADD_ATTR: ['target', 'rel', 'loading', 'data-internal-path', 'data-diagram-id', 'data-diagram-kind', 'data-math-id', 'role', 'open'],
     ALLOW_DATA_ATTR: true,
   });
 
@@ -257,7 +482,7 @@ export function renderMarkdown(
     if (root) finalHtml = root.innerHTML;
   }
 
-  return { frontmatter, html: finalHtml, toc };
+  return { frontmatter, html: finalHtml, toc, diagrams, math };
 }
 
 function escapeHtml(str: string): string {

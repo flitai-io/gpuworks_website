@@ -27,6 +27,7 @@ import {
 } from '../api';
 import { dirname, formatBytes } from '../utils/format';
 import { renderMarkdown } from '../utils/markdown';
+import { MarkdownBody } from './MarkdownBody';
 
 interface EditorViewProps {
   mode: 'edit' | 'create';
@@ -139,13 +140,19 @@ export const EditorView: React.FC<EditorViewProps> = ({
     }
   }, [content, initialContent, storageKey]);
 
+  const [previewContent, setPreviewContent] = useState(content);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPreviewContent(content), 180);
+    return () => window.clearTimeout(timer);
+  }, [content]);
+
   const rendered = useMemo(
     () =>
-      renderMarkdown(content, docPath, {
+      renderMarkdown(previewContent, docPath, {
         meta: siteMeta,
         pendingAttachments: attachments,
       }),
-    [content, docPath, siteMeta, attachments],
+    [previewContent, docPath, siteMeta, attachments],
   );
 
   const diffChunks = useMemo(() => {
@@ -481,7 +488,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
 
         {(viewMode === 'split' || viewMode === 'preview') && (
           <div className="editor-preview-pane">
-            <div className="md-body" dangerouslySetInnerHTML={{ __html: rendered.html }} />
+            <MarkdownBody rendered={rendered} />
           </div>
         )}
 

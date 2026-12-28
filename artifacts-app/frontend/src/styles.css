@@ -1739,3 +1739,337 @@ body.is-resizing-sidebar * {
 @media (max-width: 820px) {
   .admin-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- Interactive Diagrams & Charts (Mermaid / ECharts / Markmap / Infographic / PlantUML / Graphviz) ---- */
+
+.md-diagram-slot {
+  margin: 1.25em 0;
+}
+
+.diagram-card {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.diagram-card.has-error {
+  border-color: var(--danger);
+}
+
+.diagram-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  min-height: 36px;
+  flex-wrap: wrap;
+}
+.diagram-toolbar-left,
+.diagram-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.diagram-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.diagram-loading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.diagram-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.diagram-tool-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.diagram-tool-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(21, 89, 189, 0.25);
+}
+
+.diagram-body {
+  padding: 14px 16px;
+  overflow-x: auto;
+}
+
+.diagram-svg-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 60px;
+}
+.diagram-svg-stage.is-clickable {
+  cursor: zoom-in;
+}
+.diagram-svg-stage.is-light-canvas {
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 12px;
+}
+.diagram-svg-stage svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.diagram-svg-img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.echarts-canvas {
+  width: 100%;
+  min-height: 220px;
+}
+
+.markmap-stage {
+  width: 100%;
+  position: relative;
+}
+.markmap-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.infographic-stage {
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.infographic-stage svg {
+  max-width: 100%;
+  display: block;
+  margin: 0 auto;
+}
+
+.diagram-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+  border-bottom: 1px solid var(--border);
+}
+.diagram-error-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.diagram-source-panel {
+  border-top: 1px solid var(--border);
+  padding: 10px 12px;
+  background: var(--bg-subtle);
+}
+.diagram-source-panel pre.code-block {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+}
+
+/* ---- Diagram Zoom / Fullscreen Modal ---- */
+
+.diagram-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.diagram-modal {
+  width: min(94vw, 1440px);
+  height: min(88vh, 920px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.diagram-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+.diagram-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.diagram-zoom-pct {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.diagram-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.diagram-modal-viewport {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.diagram-modal-viewport.is-grabbing {
+  cursor: grabbing;
+}
+.diagram-modal-viewport.is-light-canvas {
+  background: #ffffff;
+}
+.diagram-modal-viewport.is-dark-canvas {
+  background: var(--bg);
+}
+
+.diagram-modal-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.diagram-modal-canvas img {
+  display: block;
+  max-width: none;
+  pointer-events: none;
+}
+
+.diagram-modal-interactive {
+  flex: 1;
+  padding: 16px 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.diagram-modal-source {
+  flex: 1;
+  padding: 16px;
+  overflow: auto;
+  background: var(--bg);
+}
+.diagram-modal-source pre.code-block {
+  margin: 0;
+}
+
+/* ---- KaTeX Math ---- */
+
+.md-math-block {
+  margin: 1em 0;
+  padding: 6px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+.md-math-inline {
+  display: inline;
+}
+
+/* ---- GitHub & Oink Callout Alerts ---- */
+
+.md-callout {
+  margin: 1.1em 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+.md-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+summary.md-callout-title {
+  cursor: pointer;
+  list-style: none;
+}
+.md-callout-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.md-callout-body > :first-child { margin-top: 0; }
+.md-callout-body > :last-child { margin-bottom: 0; }
+
+.md-callout-tip,
+.md-callout-success { border-left-color: var(--success); }
+.md-callout-tip .md-callout-badge,
+.md-callout-success .md-callout-badge { background: var(--success-bg); color: var(--success); }
+
+.md-callout-important { border-left-color: #7c3aed; }
+.md-callout-important .md-callout-badge { background: rgba(124, 58, 237, 0.12); color: #7c3aed; }
+
+.md-callout-warning { border-left-color: var(--badge-proposed); }
+.md-callout-warning .md-callout-badge { background: rgba(178, 94, 9, 0.12); color: var(--badge-proposed); }
+
+.md-callout-caution,
+.md-callout-danger { border-left-color: var(--danger); }
+.md-callout-caution .md-callout-badge,
+.md-callout-danger .md-callout-badge { background: var(--danger-bg); color: var(--danger); }
+
+@media (prefers-color-scheme: dark) {
+  .md-callout-important { border-left-color: #a78bfa; }
+  .md-callout-important .md-callout-badge { background: rgba(167, 139, 250, 0.16); color: #c4b5fd; }
+}
