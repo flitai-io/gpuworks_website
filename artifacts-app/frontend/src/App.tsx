@@ -55,6 +55,22 @@ interface PendingSubmit {
 }
 
 const SIDEBAR_WIDTH_KEY = 'gw_artifacts_sidebar_w';
+const SIDEBAR_DEFAULT_WIDTH = 300;
+const SIDEBAR_MIN_WIDTH = 200;
+const SIDEBAR_MAX_WIDTH = 820;
+const MAIN_MIN_WIDTH = 320;
+
+function getMaxSidebarWidth(): number {
+  if (typeof window === 'undefined') return SIDEBAR_MAX_WIDTH;
+  return Math.max(
+    SIDEBAR_MIN_WIDTH + 80,
+    Math.min(SIDEBAR_MAX_WIDTH, window.innerWidth - MAIN_MIN_WIDTH),
+  );
+}
+
+function clampSidebarWidth(w: number): number {
+  return Math.round(Math.min(getMaxSidebarWidth(), Math.max(SIDEBAR_MIN_WIDTH, w)));
+}
 
 function isAdminPath(pathname: string): boolean {
   return pathname === `${BASE}/admin` || pathname.startsWith(`${BASE}/admin/`);
@@ -93,14 +109,17 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(SIDEBAR_WIDTH_KEY));
-      if (saved >= 220 && saved <= 520) return saved;
+      if (Number.isFinite(saved) && saved >= SIDEBAR_MIN_WIDTH) {
+        return clampSidebarWidth(saved);
+      }
     } catch {
       // ignore
     }
-    return 300;
+    return SIDEBAR_DEFAULT_WIDTH;
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -112,7 +131,8 @@ export default function App() {
   });
   const [toast, setToast] = useState<string>('');
 
-  const resizingRef = useRef(false);
+  const appShellRef = useRef<HTMLDivElement>(null);
+  const sidebarWidthRef = useRef<number>(sidebarWidth);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -332,36 +352,146 @@ export default function App() {
     window.location.href = `${BASE}/`;
   };
 
-  // Drag handle to resize sidebar width.
-  const startResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    resizingRef.current = true;
-    const onMove = (ev: MouseEvent) => {
-      if (!resizingRef.current) return;
-      const w = Math.min(520, Math.max(220, ev.clientX));
-      setSidebarWidth(w);
+  // Ensure body resize class is never left behind on unmount.
+  useEffect(() => {
+    return () => {
+      document.body.classList.remove('is-resizing-sidebar');
     };
-    const onUp = () => {
-      resizingRef.current = false;
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+  }, []);
+
+  const persistSidebarWidth = useCallback((w: number) => {
+    const clamped = clampSidebarWidth(w);
+    sidebarWidthRef.current = clamped;
+    if (appShellRef.current) {
+      appShellRef.current.style.setProperty('--sidebar-width', `${clamped}px`);
+    }
+    setSidebarWidth(clamped);
+    try {
+      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Drag handle to resize sidebar width smoothly without per-frame React re-renders
+  // and with pointer capture + iframe pointer-events guard so dragging right never stalls.
+  const startResize = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+
+    const handle = e.currentTarget;
+    const pointerId = e.pointerId;
+    try {
+      handle.setPointerCapture(pointerId);
+    } catch {
+      // ignore if pointer capture is unsupported
+    }
+
+    const startX = e.clientX;
+    const sidebarEl = appShellRef.current?.querySelector<HTMLElement>('.sidebar');
+    const measuredWidth = sidebarEl ? sidebarEl.getBoundingClientRect().width : sidebarWidthRef.current;
+    const startWidth = measuredWidth > 0 ? measuredWidth : sidebarWidthRef.current;
+    let latestWidth = clampSidebarWidth(startWidth);
+    let rafId: number | null = null;
+    let finished = false;
+
+    setIsResizingSidebar(true);
+    document.body.classList.add('is-resizing-sidebar');
+
+    const applyWidth = (w: number) => {
+      sidebarWidthRef.current = w;
+      if (appShellRef.current) {
+        appShellRef.current.style.setProperty('--sidebar-width', `${w}px`);
+      }
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (finished || ev.pointerId !== pointerId) return;
+      latestWidth = clampSidebarWidth(startWidth + (ev.clientX - startX));
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          applyWidth(latestWidth);
+        });
+      }
+    };
+
+    const finish = (ev?: PointerEvent) => {
+      if (finished) return;
+      if (ev && ev.pointerId !== pointerId) return;
+      finished = true;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      applyWidth(latestWidth);
+      setSidebarWidth(latestWidth);
+      setIsResizingSidebar(false);
+      document.body.classList.remove('is-resizing-sidebar');
       try {
-        localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth));
+        if (handle.hasPointerCapture(pointerId)) {
+          handle.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // ignore
+      }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      window.removeEventListener('blur', onBlur);
+      try {
+        localStorage.setItem(SIDEBAR_WIDTH_KEY, String(latestWidth));
       } catch {
         // ignore
       }
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  };
+
+    const onBlur = () => finish();
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+    window.addEventListener('blur', onBlur);
+  }, []);
+
+  const handleResizerKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const step = e.shiftKey ? 50 : 20;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        persistSidebarWidth(sidebarWidthRef.current + step);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        persistSidebarWidth(sidebarWidthRef.current - step);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        persistSidebarWidth(SIDEBAR_MIN_WIDTH);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        persistSidebarWidth(getMaxSidebarWidth());
+      }
+    },
+    [persistSidebarWidth],
+  );
+
+  const handleGoHome = useCallback(() => navigate(''), [navigate]);
+  const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
   const crumbs = activePath ? activePath.split('/').filter(Boolean) : [];
   const currentDirForNew =
     view.kind === 'dir' ? view.data.path : activePath ? dirname(activePath) : '';
+  const handleNewFileFromSidebar = useCallback(
+    (d?: string) => setNewFileModal({ open: true, initialDir: d ?? currentDirForNew }),
+    [currentDirForNew],
+  );
   const dtUser = auth?.dingtalk_user;
 
   return (
-    <div className="app-shell">
+    <div
+      ref={appShellRef}
+      className={`app-shell ${isResizingSidebar ? 'is-resizing' : ''}`}
+      style={{ '--sidebar-width': `${sidebarWidthRef.current}px` } as React.CSSProperties}
+    >
       {!sidebarCollapsed && (
         <>
           <Sidebar
@@ -370,14 +500,26 @@ export default function App() {
             isHome={view.kind === 'home' && !editor && !inAdmin}
             expandedDirs={expandedDirs}
             onToggleDir={handleToggleDir}
-            onSelectPath={(p, isDir) => navigate(p, isDir)}
-            onGoHome={() => navigate('')}
-            onNewFile={(d) => setNewFileModal({ open: true, initialDir: d ?? currentDirForNew })}
-            width={sidebarWidth}
+            onSelectPath={navigate}
+            onGoHome={handleGoHome}
+            onNewFile={handleNewFileFromSidebar}
             mobileOpen={mobileSidebarOpen}
-            onCloseMobile={() => setMobileSidebarOpen(false)}
+            onCloseMobile={handleCloseMobileSidebar}
           />
-          <div className="sidebar-resizer" onMouseDown={startResize} title="拖拽调整目录宽度" />
+          <div
+            className={`sidebar-resizer ${isResizingSidebar ? 'is-resizing' : ''}`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整左侧目录宽度"
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={getMaxSidebarWidth()}
+            aria-valuenow={sidebarWidth}
+            tabIndex={0}
+            onPointerDown={startResize}
+            onDoubleClick={() => persistSidebarWidth(SIDEBAR_DEFAULT_WIDTH)}
+            onKeyDown={handleResizerKeyDown}
+            title="拖拽调整目录宽度（双击恢复默认）"
+          />
         </>
       )}
 

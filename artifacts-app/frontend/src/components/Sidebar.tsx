@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   Clock,
@@ -24,7 +24,6 @@ interface SidebarProps {
   onSelectPath: (relPath: string, isDir: boolean) => void;
   onGoHome: () => void;
   onNewFile: (initialDir?: string) => void;
-  width: number;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
@@ -153,7 +152,7 @@ const TreeRow: React.FC<TreeRowProps> = React.memo(
   },
 );
 
-export const Sidebar: React.FC<SidebarProps> = ({
+export const Sidebar: React.FC<SidebarProps> = React.memo(({
   tree,
   activePath,
   isHome,
@@ -162,13 +161,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectPath,
   onGoHome,
   onNewFile,
-  width,
   mobileOpen,
   onCloseMobile,
 }) => {
   const [filterText, setFilterText] = useState('');
   const [showIgnored, setShowIgnored] = useState(false);
   const treeScrollRef = useRef<HTMLDivElement>(null);
+
+  const handleSelectTreePath = useCallback(
+    (p: string, isDir: boolean) => {
+      onSelectPath(p, isDir);
+      onCloseMobile();
+    },
+    [onSelectPath, onCloseMobile],
+  );
 
   const queryLower = filterText.trim().toLowerCase();
 
@@ -195,7 +201,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} />}
       <aside
         className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}
-        style={{ width }}
         aria-label="文件目录"
       >
         <div className="sidebar-head">
@@ -281,10 +286,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   expandedDirs={expandedDirs}
                   forceExpand={queryLower.length > 0}
                   onToggleDir={onToggleDir}
-                  onSelectPath={(p, isDir) => {
-                    onSelectPath(p, isDir);
-                    onCloseMobile();
-                  }}
+                  onSelectPath={handleSelectTreePath}
                 />
               ))}
             </ul>
@@ -304,4 +306,4 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </aside>
     </>
   );
-};
+});

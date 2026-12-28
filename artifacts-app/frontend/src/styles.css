@@ -76,9 +76,25 @@ code, pre, kbd, .mono-path {
   height: 100vh;
   overflow: hidden;
 }
+.app-shell.is-resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+.app-shell.is-resizing iframe {
+  pointer-events: none;
+}
+
+body.is-resizing-sidebar,
+body.is-resizing-sidebar * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
 
 .sidebar {
   flex-shrink: 0;
+  width: var(--sidebar-width, 300px);
+  min-width: 200px;
+  max-width: calc(100vw - 280px);
   height: 100vh;
   background: var(--bg-subtle);
   border-right: 1px solid var(--border);
@@ -88,14 +104,34 @@ code, pre, kbd, .mono-path {
 }
 
 .sidebar-resizer {
-  width: 4px;
+  position: relative;
+  width: 12px;
+  margin-left: -4px;
+  margin-right: -8px;
+  flex-shrink: 0;
   cursor: col-resize;
   background: transparent;
-  margin-left: -2px;
-  z-index: 6;
-  transition: background 0.15s;
+  z-index: 20;
+  touch-action: none;
+  outline: none;
 }
-.sidebar-resizer:hover { background: var(--accent); }
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s, width 0.15s, left 0.15s;
+}
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after,
+.sidebar-resizer.is-resizing::after {
+  left: 2px;
+  width: 4px;
+  background: var(--accent);
+}
 
 .sidebar-head {
   display: flex;
@@ -1352,6 +1388,8 @@ code, pre, kbd, .mono-path {
     left: 0;
     top: 0;
     bottom: 0;
+    width: min(320px, 86vw);
+    max-width: 86vw;
     z-index: 40;
     transform: translateX(-100%);
     transition: transform 0.15s ease;
