@@ -26,6 +26,7 @@ interface SidebarProps {
   onNewFile: (initialDir?: string) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  mobileExtras?: React.ReactNode;
 }
 
 function fileIcon(name: string) {
@@ -163,6 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
   onNewFile,
   mobileOpen,
   onCloseMobile,
+  mobileExtras,
 }) => {
   const [filterText, setFilterText] = useState('');
   const [showIgnored, setShowIgnored] = useState(false);
@@ -182,6 +184,15 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
     if (!tree) return null;
     return filterTree(tree, queryLower, showIgnored);
   }, [tree, queryLower, showIgnored]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onCloseMobile]);
 
   // Smoothly scroll the active item into view only when it is outside the sidebar viewport.
   useEffect(() => {
@@ -302,6 +313,7 @@ export const Sidebar: React.FC<SidebarProps> = React.memo(({
             />
             <span>显示已废弃文档 (.ignore)</span>
           </label>
+          {mobileExtras}
         </div>
       </aside>
     </>

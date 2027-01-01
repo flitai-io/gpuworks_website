@@ -202,6 +202,48 @@ export const DirView: React.FC<DirViewProps> = ({
         </table>
       </div>
 
+      <div className="dir-mobile-list">
+        {dir.entries.map((entry) => (
+          <a
+            key={entry.path}
+            className={`dir-mobile-item ${entry.ignored ? 'is-ignored' : ''}`}
+            href={browseUrl(entry.path)}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              e.preventDefault();
+              onSelectPath(entry.path, entry.type === 'dir');
+            }}
+          >
+            <div className="dir-mobile-icon">
+              {entry.type === 'dir' ? (
+                <Folder size={16} className="ico-dir" />
+              ) : entry.is_markdown ? (
+                <FileText size={16} className="ico-md" />
+              ) : entry.is_html ? (
+                <Globe size={16} className="ico-html" />
+              ) : entry.is_image ? (
+                <FileImage size={16} className="ico-img" />
+              ) : (
+                <FileCode size={16} className="ico-code" />
+              )}
+            </div>
+            <div className="dir-mobile-body">
+              <div className="dir-mobile-top">
+                <span className="dir-mobile-name">{entry.name}</span>
+                {entry.status && <span className={`badge status-${entry.status}`}>{entry.status}</span>}
+              </div>
+              {entry.title && entry.title !== entry.name && (
+                <div className="dir-mobile-title">{entry.title}</div>
+              )}
+              <div className="dir-mobile-meta">
+                {entry.type === 'file' && entry.size != null && <span>{formatBytes(entry.size)}</span>}
+                {entry.updated_at && <span>{formatRelativeTime(entry.updated_at)}</span>}
+              </div>
+            </div>
+          </a>
+        ))}
+      </div>
+
       {dir.readme_path && dir.readme_content !== undefined && (
         <div className="dir-readme-card">
           <div className="dir-readme-label">README.md</div>

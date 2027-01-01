@@ -310,14 +310,15 @@ func (s *Server) renderLoginPage(returnTo, errMsg string) string {
 	}
 	return fmt.Sprintf(`<!doctype html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>钉钉登录 · GPUWorks Artifacts</title>
 <style>
 :root{--bg:#f4f6fa;--card:#ffffff;--text:#1a2230;--muted:#5c6678;--border:#dde3ee;--accent:#1559bd;--accent-h:#104899;--err:#b42318;--err-bg:#fef3f2}
 @media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1a202c;--text:#e6eaf2;--muted:#9aa4b5;--border:#2b3444;--accent:#5c9cff;--accent-h:#7cb1ff;--err:#f97066;--err-bg:rgba(249,112,102,.12)}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:16px}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:36px 38px;max-width:430px;width:100%%;text-align:center;box-shadow:0 12px 32px rgba(15,23,42,.08)}
+@media(max-width:480px){.card{padding:26px 20px;border-radius:12px}}
 .brand{font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--accent);text-transform:uppercase;margin-bottom:6px}
 h1{font-size:21px;margin:0 0 8px}
 .desc{color:var(--muted);font-size:13.5px;margin:0 0 22px}
@@ -395,14 +396,15 @@ func (s *Server) renderDenyPage(id *dingtalk.Identity) string {
 	logoutHref := s.cfg.BasePath + "/api/dingtalk/logout"
 	return fmt.Sprintf(`<!doctype html>
 <html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>暂无访问权限 · GPUWorks Artifacts</title>
 <style>
 :root{--bg:#f4f6fa;--card:#ffffff;--text:#1a2230;--muted:#5c6678;--border:#dde3ee;--warn:#b42318;--warn-bg:#fef3f2;--accent:#1559bd}
 @media(prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1a202c;--text:#e6eaf2;--muted:#9aa4b5;--border:#2b3444;--warn:#f97066;--warn-bg:rgba(249,112,102,.12);--accent:#5c9cff}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:16px}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:34px 36px;max-width:460px;width:100%%;text-align:center;box-shadow:0 12px 32px rgba(15,23,42,.08)}
+@media(max-width:480px){.card{padding:26px 20px;border-radius:12px}.actions{flex-direction:column}.btn{width:100%%}}
 .badge{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--warn-bg);color:var(--warn);font-size:12.5px;font-weight:600;margin-bottom:10px}
 h1{font-size:20px;margin:0 0 10px}
 .info{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:12px 14px;text-align:left;font-size:13px;margin:16px 0}

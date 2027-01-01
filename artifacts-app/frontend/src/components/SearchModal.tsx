@@ -100,8 +100,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({ open, onClose, onSelec
               <X size={16} />
             </button>
           )}
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭">
-            <span className="kbd-hint">ESC</span>
+          <button type="button" className="icon-btn search-close-btn" onClick={onClose} aria-label="关闭">
+            <span className="kbd-hint desktop-only">ESC</span>
+            <span className="mobile-only search-cancel-text">取消</span>
           </button>
         </div>
 

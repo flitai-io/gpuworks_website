@@ -31,30 +31,30 @@ export const HtmlView: React.FC<HtmlViewProps> = ({
     <div className="html-viewer">
       <div className="html-toolbar">
         <div className="html-toolbar-info">
-          <span className="mono-path">{meta.path}</span>
-          <span className="meta-chip">{formatBytes(meta.size)}</span>
-          {meta.updated_at && <span className="meta-chip">更新于 {formatRelativeTime(meta.updated_at)}</span>}
+          <span className="mono-path" title={meta.path}>{meta.name || meta.path}</span>
+          <span className="meta-chip hide-sm">{formatBytes(meta.size)}</span>
+          {meta.updated_at && <span className="meta-chip hide-sm">更新于 {formatRelativeTime(meta.updated_at)}</span>}
         </div>
         <div className="html-toolbar-actions">
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost desktop-only"
             onClick={onToggleSidebar}
             title={sidebarCollapsed ? '展开左侧目录' : '收起左侧目录以获得更宽阅读区'}
           >
             {sidebarCollapsed ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             <span>{sidebarCollapsed ? '显示目录' : '宽屏阅读'}</span>
           </button>
-          <button type="button" className="btn btn-ghost" onClick={copyLink}>
+          <button type="button" className="btn btn-ghost btn-sm-mobile" onClick={copyLink}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             <span>{copied ? '已复制' : '链接'}</span>
           </button>
-          <a className="btn btn-ghost" href={rawUrl} target="_blank" rel="noopener noreferrer">
+          <a className="btn btn-ghost btn-sm-mobile" href={rawUrl} target="_blank" rel="noopener noreferrer">
             <ExternalLink size={14} />
-            <span>新窗口打开</span>
+            <span>新窗口</span>
           </a>
           {gitlabUrl && (
-            <a className="btn btn-ghost" href={gitlabUrl} target="_blank" rel="noopener noreferrer">
+            <a className="btn btn-ghost hide-sm" href={gitlabUrl} target="_blank" rel="noopener noreferrer">
               <span>GitLab</span>
             </a>
           )}

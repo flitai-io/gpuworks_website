@@ -137,7 +137,18 @@ const SvgZoomModal: React.FC<SvgZoomModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [scale, setScale] = useState(1);
   const viewRef = useRef({ scale: 1, x: 0, y: 0 });
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
+  const pinchRef = useRef<{
+    active: boolean;
+    dist0: number;
+    midX0: number;
+    midY0: number;
+    scale0: number;
+    x0: number;
+    y0: number;
+  }>({ active: false, dist0: 0, midX0: 0, midY0: 0, scale0: 1, x0: 0, y0: 0 });
+  const lastTapRef = useRef<number>(0);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [natSize, setNatSize] = useState<{ w: number; h: number }>({ w: width || 800, h: height || 480 });
 
@@ -163,7 +174,7 @@ const SvgZoomModal: React.FC<SvgZoomModalProps> = ({
     const vp = viewportRef.current;
     if (!vp || !w || !h) return;
     const rect = vp.getBoundingClientRect();
-    const pad = 40;
+    const pad = rect.width < 520 ? 20 : 40;
     const s = Math.min(2.5, Math.max(0.15, Math.min((rect.width - pad) / w, (rect.height - pad) / h)));
     viewRef.current = {
       scale: s,
@@ -277,12 +288,64 @@ const SvgZoomModal: React.FC<SvgZoomModalProps> = ({
               zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - rect.left, e.clientY - rect.top);
             }}
             onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              dragRef.current = { active: true, x: e.clientX, y: e.clientY };
-              e.currentTarget.setPointerCapture(e.pointerId);
-              e.currentTarget.classList.add('is-grabbing');
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              const vp = e.currentTarget;
+              pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              try {
+                vp.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+
+              if (pointersRef.current.size === 1) {
+                if (e.pointerType === 'touch') {
+                  const now = Date.now();
+                  if (now - lastTapRef.current < 280) {
+                    lastTapRef.current = 0;
+                    fit();
+                    return;
+                  }
+                  lastTapRef.current = now;
+                }
+                pinchRef.current.active = false;
+                dragRef.current = { active: true, x: e.clientX, y: e.clientY };
+                vp.classList.add('is-grabbing');
+              } else if (pointersRef.current.size === 2) {
+                const pts = Array.from(pointersRef.current.values());
+                const rect = vp.getBoundingClientRect();
+                const dist0 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                dragRef.current.active = false;
+                pinchRef.current = {
+                  active: dist0 > 4,
+                  dist0: Math.max(dist0, 1),
+                  midX0: (pts[0].x + pts[1].x) / 2 - rect.left,
+                  midY0: (pts[0].y + pts[1].y) / 2 - rect.top,
+                  scale0: viewRef.current.scale,
+                  x0: viewRef.current.x,
+                  y0: viewRef.current.y,
+                };
+              }
             }}
             onPointerMove={(e) => {
+              if (!pointersRef.current.has(e.pointerId)) return;
+              pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+              if (pointersRef.current.size >= 2 && pinchRef.current.active) {
+                const pts = Array.from(pointersRef.current.values());
+                const rect = e.currentTarget.getBoundingClientRect();
+                const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+                const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+                const { dist0, midX0, midY0, scale0, x0, y0 } = pinchRef.current;
+                const nextScale = Math.min(8, Math.max(0.15, scale0 * (dist / dist0)));
+                const ratio = nextScale / scale0;
+                viewRef.current.scale = nextScale;
+                viewRef.current.x = midX - ratio * (midX0 - x0);
+                viewRef.current.y = midY - ratio * (midY0 - y0);
+                applyTransform();
+                return;
+              }
+
               if (!dragRef.current.active) return;
               const dx = e.clientX - dragRef.current.x;
               const dy = e.clientY - dragRef.current.y;
@@ -293,11 +356,28 @@ const SvgZoomModal: React.FC<SvgZoomModalProps> = ({
               applyTransform();
             }}
             onPointerUp={(e) => {
-              dragRef.current.active = false;
+              pointersRef.current.delete(e.pointerId);
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
-              e.currentTarget.classList.remove('is-grabbing');
+              if (pointersRef.current.size < 2) {
+                pinchRef.current.active = false;
+              }
+              if (pointersRef.current.size === 1) {
+                const remaining = Array.from(pointersRef.current.values())[0];
+                dragRef.current = { active: true, x: remaining.x, y: remaining.y };
+              } else if (pointersRef.current.size === 0) {
+                dragRef.current.active = false;
+                e.currentTarget.classList.remove('is-grabbing');
+              }
+            }}
+            onPointerCancel={(e) => {
+              pointersRef.current.delete(e.pointerId);
+              if (pointersRef.current.size < 2) pinchRef.current.active = false;
+              if (pointersRef.current.size === 0) {
+                dragRef.current.active = false;
+                e.currentTarget.classList.remove('is-grabbing');
+              }
             }}
           >
             <div ref={canvasRef} className="diagram-modal-canvas">

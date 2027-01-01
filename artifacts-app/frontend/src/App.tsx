@@ -132,6 +132,7 @@ export default function App() {
   const [toast, setToast] = useState<string>('');
 
   const appShellRef = useRef<HTMLDivElement>(null);
+  const mainContentRef = useRef<HTMLElement>(null);
   const sidebarWidthRef = useRef<number>(sidebarWidth);
 
   const showToast = useCallback((msg: string) => {
@@ -218,6 +219,9 @@ export default function App() {
   );
 
   useEffect(() => {
+    if (mainContentRef.current) {
+      mainContentRef.current.scrollTop = 0;
+    }
     if (inAdmin) {
       setView({ kind: 'admin' });
       document.title = '访问管理与审计 · GPUWorks Artifacts';
@@ -474,17 +478,29 @@ export default function App() {
     [persistSidebarWidth],
   );
 
-  const handleGoHome = useCallback(() => navigate(''), [navigate]);
+  const handleGoHome = useCallback(() => {
+    setMobileSidebarOpen(false);
+    navigate('');
+  }, [navigate]);
   const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
   const crumbs = activePath ? activePath.split('/').filter(Boolean) : [];
   const currentDirForNew =
     view.kind === 'dir' ? view.data.path : activePath ? dirname(activePath) : '';
   const handleNewFileFromSidebar = useCallback(
-    (d?: string) => setNewFileModal({ open: true, initialDir: d ?? currentDirForNew }),
+    (d?: string) => {
+      setMobileSidebarOpen(false);
+      setNewFileModal({ open: true, initialDir: d ?? currentDirForNew });
+    },
     [currentDirForNew],
   );
   const dtUser = auth?.dingtalk_user;
+  const mobileParentPath = crumbs.length > 1 ? crumbs.slice(0, -1).join('/') : '';
+  const mobileTitle = inAdmin
+    ? '访问管理与审计'
+    : crumbs.length > 0
+      ? crumbs[crumbs.length - 1]
+      : 'GPUWorks Artifacts';
 
   return (
     <div
@@ -505,6 +521,87 @@ export default function App() {
             onNewFile={handleNewFileFromSidebar}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={handleCloseMobileSidebar}
+            mobileExtras={
+              <div className="sidebar-mobile-extras">
+                <div className="sidebar-mobile-actions">
+                  {dtUser?.is_admin && (
+                    <button
+                      type="button"
+                      className={`sidebar-nav-btn ${inAdmin ? 'active' : ''}`}
+                      onClick={() => {
+                        setMobileSidebarOpen(false);
+                        navigateAdmin();
+                      }}
+                    >
+                      <Shield size={15} />
+                      <span>访问管理与审计</span>
+                    </button>
+                  )}
+
+                  {auth?.authenticated && auth.user ? (
+                    <div className="sidebar-mobile-account">
+                      <div className="sidebar-mobile-account-info">
+                        <GitBranch size={14} className="pill-ico" />
+                        <span>GitLab: {auth.user.username}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setMobileSidebarOpen(false);
+                          void handleLogout();
+                        }}
+                      >
+                        退出
+                      </button>
+                    </div>
+                  ) : auth?.oauth_enabled ? (
+                    <button
+                      type="button"
+                      className="sidebar-nav-btn"
+                      onClick={() => {
+                        setMobileSidebarOpen(false);
+                        handleLogin(false);
+                      }}
+                    >
+                      <LogIn size={15} />
+                      <span>GitLab 编辑授权</span>
+                    </button>
+                  ) : null}
+
+                  {dtUser && (
+                    <div className="sidebar-mobile-account is-dt">
+                      <div className="sidebar-mobile-account-info">
+                        <span className="dt-dot" aria-hidden="true" />
+                        <span>{dtUser.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setMobileSidebarOpen(false);
+                          void handleDingTalkLogout();
+                        }}
+                      >
+                        退出钉钉
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="sidebar-mobile-links">
+                  <a href="/docs/">公开文档</a>
+                  <span>·</span>
+                  <a href="/">GPUWorks 主站</a>
+                  {meta && (
+                    <>
+                      <span>·</span>
+                      <code>{meta.short_commit}</code>
+                    </>
+                  )}
+                </div>
+              </div>
+            }
           />
           <div
             className={`sidebar-resizer ${isResizingSidebar ? 'is-resizing' : ''}`}
@@ -528,11 +625,11 @@ export default function App() {
           <div className="topbar-left">
             <button
               type="button"
-              className="icon-btn mobile-only"
+              className="icon-btn mobile-only mobile-menu-btn"
               aria-label="打开目录"
               onClick={() => setMobileSidebarOpen(true)}
             >
-              <Menu size={18} />
+              <Menu size={20} />
             </button>
             <button
               type="button"
@@ -544,7 +641,32 @@ export default function App() {
               {sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
             </button>
 
-            <nav className="breadcrumbs" aria-label="面包屑">
+            <div className="mobile-only mobile-topbar-title">
+              {inAdmin ? (
+                <button type="button" className="mobile-title-btn" onClick={() => navigate('')}>
+                  <span className="mobile-title-parent">artifacts /</span>
+                  <span className="mobile-title-current">访问管理与审计</span>
+                </button>
+              ) : crumbs.length > 0 ? (
+                <button
+                  type="button"
+                  className="mobile-title-btn"
+                  title={activePath}
+                  onClick={() => navigate(mobileParentPath, Boolean(mobileParentPath))}
+                >
+                  <span className="mobile-title-parent">
+                    {mobileParentPath ? `${mobileParentPath.split('/').pop()} /` : 'artifacts /'}
+                  </span>
+                  <span className="mobile-title-current">{mobileTitle}</span>
+                </button>
+              ) : (
+                <button type="button" className="mobile-brand-btn" onClick={() => navigate('')}>
+                  <span>GPU<b>Works</b></span> <span className="brand-sub">artifacts</span>
+                </button>
+              )}
+            </div>
+
+            <nav className="breadcrumbs desktop-only" aria-label="面包屑">
               <button type="button" className="crumb-btn" onClick={() => navigate('')}>
                 artifacts
               </button>
@@ -581,7 +703,7 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="topbar-center">
+          <div className="topbar-center desktop-only">
             <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
               <Search size={14} />
               <span>搜索文件名、路径或正文…</span>
@@ -592,7 +714,17 @@ export default function App() {
           <div className="topbar-right">
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="icon-btn mobile-only mobile-action-btn"
+              aria-label="搜索文档"
+              title="搜索文档"
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search size={18} />
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm desktop-only"
               onClick={() => setNewFileModal({ open: true, initialDir: currentDirForNew })}
               title="新建 Markdown 文档"
             >
@@ -602,19 +734,20 @@ export default function App() {
 
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-ghost btn-sm topbar-sync-btn"
               onClick={handleSync}
               disabled={syncing}
+              aria-label="立即同步"
               title={meta ? `当前 ${meta.short_commit}，上次同步 ${formatRelativeTime(meta.synced_at)}` : '立即同步 GitLab'}
             >
-              <RefreshCw size={13} className={syncing ? 'spin' : ''} />
+              <RefreshCw size={14} className={syncing ? 'spin' : ''} />
               <span className="hide-sm">{meta ? meta.short_commit : '同步'}</span>
             </button>
 
             {dtUser?.is_admin && (
               <button
                 type="button"
-                className={`btn btn-sm ${inAdmin ? 'btn-primary' : 'btn-ghost'}`}
+                className={`btn btn-sm desktop-only ${inAdmin ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={navigateAdmin}
                 title="管理放行部门、成员与查看访问审计日志"
               >
@@ -624,7 +757,7 @@ export default function App() {
             )}
 
             {auth?.authenticated && auth.user ? (
-              <div className="user-pill gl-pill" title={`GitLab 编辑授权: ${auth.user.username}`}>
+              <div className="user-pill gl-pill desktop-only" title={`GitLab 编辑授权: ${auth.user.username}`}>
                 <GitBranch size={12} className="pill-ico" />
                 <span className="user-name">{auth.user.username}</span>
                 <button type="button" className="icon-btn" title="退出 GitLab 编辑授权" onClick={handleLogout}>
@@ -634,7 +767,7 @@ export default function App() {
             ) : auth?.oauth_enabled ? (
               <button
                 type="button"
-                className="btn btn-outline btn-sm"
+                className="btn btn-outline btn-sm desktop-only"
                 title="授权 GitLab 账号以在线提交 MR"
                 onClick={() => handleLogin(false)}
               >
@@ -645,7 +778,7 @@ export default function App() {
 
             {dtUser && (
               <div
-                className="user-pill dt-pill"
+                className="user-pill dt-pill desktop-only"
                 title={`钉钉已登录: ${dtUser.name}${dtUser.departments?.length ? ` (${dtUser.departments.join(' / ')})` : ''}`}
               >
                 <span className="dt-dot" aria-hidden="true" />
@@ -666,6 +799,7 @@ export default function App() {
         </header>
 
         <main
+          ref={mainContentRef}
           className={`main-content ${view.kind === 'file' && view.data.kind === 'html' && !editor ? 'is-fullbleed' : ''} ${editor ? 'is-fullbleed' : ''}`}
         >
           {editor ? (

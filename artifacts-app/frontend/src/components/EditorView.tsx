@@ -114,7 +114,9 @@ export const EditorView: React.FC<EditorViewProps> = ({
       return false;
     }
   });
-  const [viewMode, setViewMode] = useState<ViewMode>('split');
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 900 ? 'edit' : 'split',
+  );
   const [imageTarget, setImageTarget] = useState<ImageTarget>('repo');
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -311,7 +313,7 @@ export const EditorView: React.FC<EditorViewProps> = ({
           <div className="seg-group">
             <button
               type="button"
-              className={`seg-btn ${viewMode === 'split' ? 'active' : ''}`}
+              className={`seg-btn desktop-only ${viewMode === 'split' ? 'active' : ''}`}
               onClick={() => setViewMode('split')}
               title="分屏预览"
             >
